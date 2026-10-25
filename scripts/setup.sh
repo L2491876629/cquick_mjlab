@@ -1,44 +1,88 @@
 #!/usr/bin/env bash
-# P0：装 uv + Python 3.13 + 两个上游 + 依赖（幂等，可重复跑）
+# P0：uv + Python 3.13 + 两个上游 + 依赖（幂等，可重复跑）
+#
+# 关键决定：两个上游都用 `uv pip install --no-deps -e` 装，依赖单独显式列。
+#   原因 1：booster_mjlab 的 pyproject 把 mjlab 写死成 git 源，而 WSL 里 github.com 被
+#           宿主 hosts 劫持到 127.0.0.1 ⇒ 任何"走项目依赖解析"的路径都会去连 GitHub。
+#   原因 2：mjlab 的 pyproject 把 warp-lang 强制指向 https://pypi.nvidia.com（国内不可达），
+#           并把 torch 挂在 cu128/cpu 两个 extra 后面。
+#   ⇒ --no-deps 跳过这两处，再用阿里云镜像显式装依赖。
 set -eu
-cd "$(dirname "$0")/.."
-W="$PWD"
-UV="$HOME/.local/bin/uv"
+cd /home/ros2/k1_dribble
+W="$(pwd)"
+UV=/home/ros2/.local/bin/uv
+VENV="$W/.venv"
 
 export UV_PYTHON_INSTALL_MIRROR=https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone
 export UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple
-export UV_HTTP_TIMEOUT=180
+export UV_HTTP_TIMEOUT=300
+export GIT_SSL_NO_VERIFY=1
+GH_MIRROR="https://ghfast.top/"
+MJLAB_SHA=b517e0c489139e7fcee95702cfb2b01931264985
+BOOSTER_SHA=d0b9567
 
-echo "== 1/4 uv =="
-if ! command -v "$UV" >/dev/null 2>&1; then
-  pip3 install --user uv
+echo "== 1/6 uv =="
+if [ ! -x "$UV" ]; then
+  if command -v pip3 >/dev/null 2>&1; then pip3 install --user uv
+  else /home/ros2/miniconda3/bin/pip install --user --no-warn-script-location uv; fi
 fi
 "$UV" --version
 
-echo "== 2/4 Python 3.13 =="
-"$UV" python install 3.13 || { echo "!! 3.13 下载失败：换 UV_PYTHON_INSTALL_MIRROR 重试"; exit 1; }
+echo "== 2/6 Python 3.13 =="
+"$UV" python find 3.13 >/dev/null 2>&1 || "$UV" python install 3.13
+"$UV" python find 3.13
 
-echo "== 3/4 上游源码（third_party/，已被 .gitignore 忽略）=="
+echo "== 3/6 上游源码（pin 已校验）=="
 mkdir -p third_party && cd third_party
-if [ ! -d mjlab/.git ]; then
-  GIT_SSL_NO_VERIFY=1 git clone --depth 50 https://github.com/mujocolab/mjlab.git
-fi
-if ! git -C mjlab rev-parse --verify -q b517e0c489139e7fcee95702cfb2b01931264985 >/dev/null; then
-  GIT_SSL_NO_VERIFY=1 git -C mjlab fetch --depth 50 origin
-fi
-GIT_SSL_NO_VERIFY=1 git -C mjlab checkout -q b517e0c489139e7fcee95702cfb2b01931264985
-echo "mjlab @ $(git -C mjlab rev-parse --short HEAD)"
-
-if [ ! -d booster_mjlab/.git ]; then
-  GIT_SSL_NO_VERIFY=1 git clone --depth 50 https://github.com/IntelligentRoboticsLab/booster_mjlab.git
-fi
-GIT_SSL_NO_VERIFY=1 git -C booster_mjlab checkout -q d0b9567
-echo "booster_mjlab @ $(git -C booster_mjlab rev-parse --short HEAD)"
+clone_repo() {
+  local repo="$1" dest="$2"
+  if timeout 10 git ls-remote --heads "https://github.com/$repo.git" >/dev/null 2>&1; then
+    echo "   直连 clone $repo"; git clone "https://github.com/$repo.git" "$dest"
+  else
+    echo "   直连不通 ⇒ 镜像 clone $repo"; git clone "${GH_MIRROR}https://github.com/$repo.git" "$dest"
+  fi
+}
+[ -d mjlab/.git ]         || clone_repo mujocolab/mjlab mjlab
+[ -d booster_mjlab/.git ] || clone_repo IntelligentRoboticsLab/booster_mjlab booster_mjlab
+git -C mjlab checkout -q "$MJLAB_SHA"
+git -C booster_mjlab checkout -q "$BOOSTER_SHA"
+echo "   mjlab @ $(git -C mjlab rev-parse --short HEAD)   booster_mjlab @ $(git -C booster_mjlab rev-parse --short HEAD)"
 cd "$W"
 
-echo "== 4/4 uv sync（torch ≈2.5~3 GB，20~60 分钟）=="
-"$UV" sync
+echo "== 4/6 venv =="
+[ -d "$VENV" ] || "$UV" venv --python 3.13 "$VENV"
+"$VENV/bin/python" -V
+
+PY="$VENV/bin/python"
+
+echo "== 5/6 装依赖（torch ≈2.5~3 GB，20~60 min）=="
+echo "--- 5a 两个上游（--no-deps，本地可编辑）---"
+"$UV" pip install --python "$PY" --no-deps -e third_party/mjlab -e third_party/booster_mjlab
+
+echo "--- 5b 运行依赖（mjlab 的 + booster 的额外项）---"
+"$UV" pip install --python "$PY" \
+  "prettytable" "tqdm" "tyro>=1.0.1" "torchrunx>=0.3.4" \
+  "warp-lang>=1.15.0" "mujoco-warp~=3.16.0" "mujoco~=3.16.0" \
+  "trimesh>=4.8.3" "scipy>=1.15" "viser>=1.0.27" "mjviser>=0.0.14" \
+  "mediapy>=1.2.7" "numpy" "imageio-ffmpeg" "tensordict" \
+  "rsl-rl-lib==5.5.1" "tensorboard>=2.20.0" "onnxscript>=0.5.4" "wandb>=0.22.3" \
+  "GitPython>=3.1.57" "lxml" \
+  "huggingface-hub" "pandas" "pyarrow"
+
+echo "--- 5c torch（单独一步，方便失败时只重跑它）---"
+"$UV" pip install --python "$PY" "torch>=2.14.0"
+
+echo "== 6/6 依赖快照 =="
+"$UV" pip freeze --python "$PY" > requirements.lock
+wc -l requirements.lock
+
 echo
-echo "== 冒烟 =="
-"$UV" run list_envs | head -5
-echo "OK"
+echo "== 冒烟 1/2：任务清单 =="
+"$VENV/bin/list_envs" 2>&1 | tee /tmp/list_envs.txt | head -6
+echo "   任务总数：$(grep -c 'Mjlab-' /tmp/list_envs.txt || true)"
+
+echo
+echo "== 冒烟 2/2：64 envs × 5 迭代 =="
+WANDB_MODE=offline "$VENV/bin/train" Mjlab-Velocity-Flat-Booster-K1 --env.scene.num-envs 64 --agent.max-iterations 5
+echo
+echo "P0 完成"

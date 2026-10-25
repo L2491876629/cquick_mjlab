@@ -1,0 +1,261 @@
+Storing git diff for 'k1_dribble' in: /home/ros2/k1_dribble/logs/rsl_rl/k1_velocity/2026-10-25_19-52-10/git/k1_dribble.diff
+Storing git diff for 'mjlab' in: /home/ros2/k1_dribble/logs/rsl_rl/k1_velocity/2026-10-25_19-52-10/git/mjlab.diff
+wandb: WARNING Symlinked 1 file into the W&B run directory; call wandb.save again to sync new files.
+wandb: WARNING Symlinked 1 file into the W&B run directory; call wandb.save again to sync new files.
+################################################################################
+[1m                             Learning iteration 0/5                             [0m
+
+                            Total steps: 1536
+                       Steps per second: 863
+                        Collection time: 1.369s
+                          Learning time: 0.411s
+                        Mean value loss: 0.3499
+                    Mean surrogate loss: -0.0153
+                      Mean entropy loss: 31.2041
+                     Mean symmetry loss: 0.0489
+                            Mean reward: -1.62
+                    Mean episode length: 21.20
+                        Mean action std: 1.00
+          Metrics/angular_momentum_mean: 1.5946
+                  Metrics/air_time_mean: 0.0583
+               Metrics/peak_height_mean: 0.0137
+             Metrics/slip_velocity_mean: 0.2496
+             Metrics/landing_force_mean: 225.9726
+   Episode_Reward/track_linear_velocity: 0.0043
+  Episode_Reward/track_angular_velocity: 0.0024
+                 Episode_Reward/upright: 0.0166
+            Episode_Reward/body_ang_vel: -0.0013
+        Episode_Reward/angular_momentum: -0.0006
+          Episode_Reward/dof_pos_limits: -0.0001
+          Episode_Reward/action_rate_l2: -0.0926
+                Episode_Reward/air_time: 0.0006
+          Episode_Reward/foot_clearance: -0.0014
+       Episode_Reward/foot_swing_height: -0.0007
+               Episode_Reward/foot_slip: -0.0004
+            Episode_Reward/soft_landing: -0.0001
+         Episode_Reward/self_collisions: -0.0022
+      Episode_Reward/upper_body_posture: -0.0055
+        Episode_Reward/standing_pose_l1: -0.0002
+  Curriculum/soft_landing_weight/weight: -0.0001
+   Curriculum/command_vel/lin_vel_x_min: -1.0000
+   Curriculum/command_vel/lin_vel_x_max: 1.2000
+   Curriculum/command_vel/lin_vel_y_min: -1.0000
+   Curriculum/command_vel/lin_vel_y_max: 1.0000
+   Curriculum/command_vel/ang_vel_z_min: -1.0000
+   Curriculum/command_vel/ang_vel_z_max: 1.0000
+             Metrics/twist/error_vel_xy: 0.1073
+            Metrics/twist/error_vel_yaw: 0.0988
+           Episode_Termination/time_out: 0.6000
+          Episode_Termination/fell_over: 0.0000
+    Episode_Termination/illegal_contact: 0.4000
+--------------------------------------------------------------------------------
+                         Iteration time: 1.78s
+                           Time elapsed: 0:00:01
+                                    ETA: 0:00:07
+wandb: WARNING Symlinked 1 file into the W&B run directory; call wandb.save again to sync new files.
+wandb: WARNING Symlinked 1 file into the W&B run directory; call wandb.save again to sync new files.
+
+################################################################################
+[1m                             Learning iteration 1/5                             [0m
+
+                            Total steps: 3072
+                       Steps per second: 1269
+                        Collection time: 1.013s
+                          Learning time: 0.197s
+                        Mean value loss: 0.2327
+                    Mean surrogate loss: -0.0498
+                      Mean entropy loss: 31.2024
+                     Mean symmetry loss: 0.0264
+                            Mean reward: -2.90
+                    Mean episode length: 34.00
+                        Mean action std: 1.00
+          Metrics/angular_momentum_mean: 2.2228
+                  Metrics/air_time_mean: 0.0923
+               Metrics/peak_height_mean: 0.0218
+             Metrics/slip_velocity_mean: 0.2691
+             Metrics/landing_force_mean: 200.8596
+   Episode_Reward/track_linear_velocity: 0.0054
+  Episode_Reward/track_angular_velocity: 0.0027
+                 Episode_Reward/upright: 0.0198
+            Episode_Reward/body_ang_vel: -0.0028
+        Episode_Reward/angular_momentum: -0.0013
+          Episode_Reward/dof_pos_limits: -0.0002
+          Episode_Reward/action_rate_l2: -0.1596
+                Episode_Reward/air_time: 0.0015
+          Episode_Reward/foot_clearance: -0.0022
+       Episode_Reward/foot_swing_height: -0.0014
+               Episode_Reward/foot_slip: -0.0006
+            Episode_Reward/soft_landing: -0.0002
+         Episode_Reward/self_collisions: -0.0032
+      Episode_Reward/upper_body_posture: -0.0124
+        Episode_Reward/standing_pose_l1: -0.0004
+  Curriculum/soft_landing_weight/weight: -0.0001
+   Curriculum/command_vel/lin_vel_x_min: -1.0000
+   Curriculum/command_vel/lin_vel_x_max: 1.2000
+   Curriculum/command_vel/lin_vel_y_min: -1.0000
+   Curriculum/command_vel/lin_vel_y_max: 1.0000
+   Curriculum/command_vel/ang_vel_z_min: -1.0000
+   Curriculum/command_vel/ang_vel_z_max: 1.0000
+             Metrics/twist/error_vel_xy: 0.2225
+            Metrics/twist/error_vel_yaw: 0.1951
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.3158
+    Episode_Termination/illegal_contact: 2.4737
+--------------------------------------------------------------------------------
+                         Iteration time: 1.21s
+                           Time elapsed: 0:00:02
+                                    ETA: 0:00:04
+
+################################################################################
+[1m                             Learning iteration 2/5                             [0m
+
+                            Total steps: 4608
+                       Steps per second: 1889
+                        Collection time: 0.596s
+                          Learning time: 0.217s
+                        Mean value loss: 0.3095
+                    Mean surrogate loss: -0.0530
+                      Mean entropy loss: 31.1961
+                     Mean symmetry loss: 0.0282
+                            Mean reward: -2.99
+                    Mean episode length: 35.15
+                        Mean action std: 1.00
+          Metrics/angular_momentum_mean: 2.0256
+                  Metrics/air_time_mean: 0.0875
+               Metrics/peak_height_mean: 0.0160
+             Metrics/slip_velocity_mean: 0.2489
+             Metrics/landing_force_mean: 207.2415
+   Episode_Reward/track_linear_velocity: 0.0053
+  Episode_Reward/track_angular_velocity: 0.0028
+                 Episode_Reward/upright: 0.0215
+            Episode_Reward/body_ang_vel: -0.0032
+        Episode_Reward/angular_momentum: -0.0014
+          Episode_Reward/dof_pos_limits: -0.0002
+          Episode_Reward/action_rate_l2: -0.1730
+                Episode_Reward/air_time: 0.0016
+          Episode_Reward/foot_clearance: -0.0024
+       Episode_Reward/foot_swing_height: -0.0018
+               Episode_Reward/foot_slip: -0.0007
+            Episode_Reward/soft_landing: -0.0002
+         Episode_Reward/self_collisions: -0.0028
+      Episode_Reward/upper_body_posture: -0.0114
+        Episode_Reward/standing_pose_l1: -0.0003
+  Curriculum/soft_landing_weight/weight: -0.0001
+   Curriculum/command_vel/lin_vel_x_min: -1.0000
+   Curriculum/command_vel/lin_vel_x_max: 1.2000
+   Curriculum/command_vel/lin_vel_y_min: -1.0000
+   Curriculum/command_vel/lin_vel_y_max: 1.0000
+   Curriculum/command_vel/ang_vel_z_min: -1.0000
+   Curriculum/command_vel/ang_vel_z_max: 1.0000
+             Metrics/twist/error_vel_xy: 0.2305
+            Metrics/twist/error_vel_yaw: 0.2172
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.0588
+    Episode_Termination/illegal_contact: 1.5882
+--------------------------------------------------------------------------------
+                         Iteration time: 0.81s
+                           Time elapsed: 0:00:03
+                                    ETA: 0:00:02
+
+################################################################################
+[1m                             Learning iteration 3/5                             [0m
+
+                            Total steps: 6144
+                       Steps per second: 1816
+                        Collection time: 0.645s
+                          Learning time: 0.201s
+                        Mean value loss: 0.2118
+                    Mean surrogate loss: -0.0534
+                      Mean entropy loss: 31.1860
+                     Mean symmetry loss: 0.0354
+                            Mean reward: -3.31
+                    Mean episode length: 40.20
+                        Mean action std: 1.00
+          Metrics/angular_momentum_mean: 2.0565
+                  Metrics/air_time_mean: 0.0972
+               Metrics/peak_height_mean: 0.0182
+             Metrics/slip_velocity_mean: 0.2607
+             Metrics/landing_force_mean: 214.6225
+   Episode_Reward/track_linear_velocity: 0.0116
+  Episode_Reward/track_angular_velocity: 0.0030
+                 Episode_Reward/upright: 0.0259
+            Episode_Reward/body_ang_vel: -0.0028
+        Episode_Reward/angular_momentum: -0.0012
+          Episode_Reward/dof_pos_limits: -0.0002
+          Episode_Reward/action_rate_l2: -0.1888
+                Episode_Reward/air_time: 0.0018
+          Episode_Reward/foot_clearance: -0.0026
+       Episode_Reward/foot_swing_height: -0.0014
+               Episode_Reward/foot_slip: -0.0007
+            Episode_Reward/soft_landing: -0.0002
+         Episode_Reward/self_collisions: -0.0049
+      Episode_Reward/upper_body_posture: -0.0134
+        Episode_Reward/standing_pose_l1: -0.0004
+  Curriculum/soft_landing_weight/weight: -0.0001
+   Curriculum/command_vel/lin_vel_x_min: -1.0000
+   Curriculum/command_vel/lin_vel_x_max: 1.2000
+   Curriculum/command_vel/lin_vel_y_min: -1.0000
+   Curriculum/command_vel/lin_vel_y_max: 1.0000
+   Curriculum/command_vel/ang_vel_z_min: -1.0000
+   Curriculum/command_vel/ang_vel_z_max: 1.0000
+             Metrics/twist/error_vel_xy: 0.2316
+            Metrics/twist/error_vel_yaw: 0.2644
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.1000
+    Episode_Termination/illegal_contact: 1.9500
+--------------------------------------------------------------------------------
+                         Iteration time: 0.85s
+                           Time elapsed: 0:00:04
+                                    ETA: 0:00:01
+
+################################################################################
+[1m                             Learning iteration 4/5                             [0m
+
+                            Total steps: 7680
+                       Steps per second: 1887
+                        Collection time: 0.617s
+                          Learning time: 0.196s
+                        Mean value loss: 0.1337
+                    Mean surrogate loss: -0.0533
+                      Mean entropy loss: 31.1745
+                     Mean symmetry loss: 0.0425
+                            Mean reward: -3.40
+                    Mean episode length: 41.32
+                        Mean action std: 1.00
+          Metrics/angular_momentum_mean: 2.1590
+                  Metrics/air_time_mean: 0.0849
+               Metrics/peak_height_mean: 0.0185
+             Metrics/slip_velocity_mean: 0.2685
+             Metrics/landing_force_mean: 223.6007
+   Episode_Reward/track_linear_velocity: 0.0042
+  Episode_Reward/track_angular_velocity: 0.0029
+                 Episode_Reward/upright: 0.0236
+            Episode_Reward/body_ang_vel: -0.0031
+        Episode_Reward/angular_momentum: -0.0013
+          Episode_Reward/dof_pos_limits: -0.0002
+          Episode_Reward/action_rate_l2: -0.1725
+                Episode_Reward/air_time: 0.0015
+          Episode_Reward/foot_clearance: -0.0024
+       Episode_Reward/foot_swing_height: -0.0014
+               Episode_Reward/foot_slip: -0.0007
+            Episode_Reward/soft_landing: -0.0002
+         Episode_Reward/self_collisions: -0.0048
+      Episode_Reward/upper_body_posture: -0.0140
+        Episode_Reward/standing_pose_l1: -0.0005
+  Curriculum/soft_landing_weight/weight: -0.0001
+   Curriculum/command_vel/lin_vel_x_min: -1.0000
+   Curriculum/command_vel/lin_vel_x_max: 1.2000
+   Curriculum/command_vel/lin_vel_y_min: -1.0000
+   Curriculum/command_vel/lin_vel_y_max: 1.0000
+   Curriculum/command_vel/ang_vel_z_min: -1.0000
+   Curriculum/command_vel/ang_vel_z_max: 1.0000
+             Metrics/twist/error_vel_xy: 0.2158
+            Metrics/twist/error_vel_yaw: 0.2250
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.0526
+    Episode_Termination/illegal_contact: 1.8421
+--------------------------------------------------------------------------------
+                         Iteration time: 0.81s
+                           Time elapsed: 0:00:05
+                                    ETA: 0:00:00
+wandb: WARNING Symlinked 1 file into the W&B run directory; call wandb.save again to sync new files.
