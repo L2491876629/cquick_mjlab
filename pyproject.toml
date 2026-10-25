@@ -1,0 +1,25 @@
+[project]
+name = "k1-dribble"
+version = "0.1.0"
+description = "Booster K1 带球任务（基于 booster_mjlab / mjlab）"
+requires-python = ">=3.13"
+dependencies = [
+    "booster_mjlab",
+    "mjlab",
+]
+
+# 两个上游都用本地路径（editable）：改上游源码立刻生效；pyproject 里的 git pin 被覆盖
+[tool.uv.sources]
+mjlab = { path = "third_party/mjlab", editable = true }
+booster_mjlab = { path = "third_party/booster_mjlab", editable = true }
+
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "src"
+
+# 注意：任务注册（entry point）在 P4 写任务时再加，现在加会让 list_envs 扫到空包而报错
+# [project.entry-points."mjlab.tasks"]
+# k1_dribble = "k1_dribble.tasks"
