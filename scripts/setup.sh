@@ -61,7 +61,15 @@ PY="$VENV/bin/python"
 
 echo "== 5/6 装依赖（torch ≈2.5~3 GB，20~60 min）=="
 echo "--- 5a 两个上游（--no-deps，本地可编辑）---"
-"$UV" pip install --python "$PY" --no-deps -e third_party/mjlab -e third_party/booster_mjlab
+# 注意：mjlab 与 booster_mjlab 都声明了 `train` / `play` 两个同名入口，.venv/bin 下的
+# shim 是"后写覆盖先写"，写入顺序不受命令行参数顺序控制 ⇒ 必须显式再装一次 booster，
+# 保证 train/play 指向 booster 的包装器（多了 FastSAC runner 支持、YAML 清洗、--record-dir）。
+"$UV" pip install --python "$PY" --no-deps -e third_party/mjlab
+"$UV" pip install --python "$PY" --no-deps -e third_party/booster_mjlab
+"$UV" pip install --python "$PY" --no-deps --reinstall -e third_party/booster_mjlab
+grep -m1 "^from " "$VENV/bin/train" | grep -q booster_mjlab \
+  || { echo "!! train 入口指到了 mjlab 裸版，重跑 5a"; exit 1; }
+echo "   入口校验 OK: $(grep -m1 '^from ' "$VENV/bin/train" | tr -d '\n')"
 
 echo "--- 5b 运行依赖（mjlab 的 + booster 的额外项）---"
 "$UV" pip install --python "$PY" \
