@@ -13,6 +13,10 @@ W="$(pwd)"
 UV=/home/ros2/.local/bin/uv
 VENV="$W/.venv"
 
+# WSL 的 CUDA 驱动库在 /usr/lib/wsl/lib，默认不在 loader 路径里；warp 找不到就会报
+# "Invalid device identifier: cuda:0"（而 nvidia-smi / torch 都正常）
+export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
 export UV_PYTHON_INSTALL_MIRROR=https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone
 export UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple
 export UV_HTTP_TIMEOUT=300
