@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 用之前 source 一次：source ~/k1_dribble/scripts/env.sh
+# 用之前 source 一次：source ~/k1_trapping/scripts/env.sh
 export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple
 export UV_HTTP_TIMEOUT=300

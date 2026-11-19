@@ -8,7 +8,7 @@
 #           并把 torch 挂在 cu128/cpu 两个 extra 后面。
 #   ⇒ --no-deps 跳过这两处，再用阿里云镜像显式装依赖。
 set -eu
-cd /home/ros2/k1_dribble
+cd /home/ros2/k1_trapping
 W="$(pwd)"
 UV=/home/ros2/.local/bin/uv
 VENV="$W/.venv"
@@ -64,9 +64,9 @@ echo "--- 5a 两个上游（--no-deps，本地可编辑）---"
 # 注意：mjlab 与 booster_mjlab 都声明了 `train` / `play` 两个同名入口，.venv/bin 下的
 # shim 是"后写覆盖先写"，写入顺序不受命令行参数顺序控制 ⇒ 必须显式再装一次 booster，
 # 保证 train/play 指向 booster 的包装器（多了 FastSAC runner 支持、YAML 清洗、--record-dir）。
-"$UV" pip install --python "$PY" --no-deps -e third_party/mjlab
-"$UV" pip install --python "$PY" --no-deps -e third_party/booster_mjlab
-"$UV" pip install --python "$PY" --no-deps --reinstall -e third_party/booster_mjlab
+"$UV" pip install --python "$PY" --no-deps --no-build-isolation -e third_party/mjlab
+"$UV" pip install --python "$PY" --no-deps --no-build-isolation -e third_party/booster_mjlab
+"$UV" pip install --python "$PY" --no-deps --no-build-isolation --reinstall -e third_party/booster_mjlab
 grep -m1 "^from " "$VENV/bin/train" | grep -q booster_mjlab \
   || { echo "!! train 入口指到了 mjlab 裸版，重跑 5a"; exit 1; }
 echo "   入口校验 OK: $(grep -m1 '^from ' "$VENV/bin/train" | tr -d '\n')"
@@ -84,6 +84,10 @@ echo "--- 5b 运行依赖（mjlab 的 + booster 的额外项）---"
 echo "--- 5c torch（单独一步，方便失败时只重跑它）---"
 "$UV" pip install --python "$PY" "torch>=2.14.0"
 
+echo "--- 5d 本包（可编辑安装，mjlab 靠 entry point 发现任务）---"
+"$UV" pip install --python "$PY" --no-deps --no-build-isolation -e .
+"$PY" -c "import k1_trapping; print('   k1_trapping', k1_trapping.__version__)"
+
 echo "== 6/6 依赖快照 =="
 "$UV" pip freeze --python "$PY" > requirements.lock
 wc -l requirements.lock
@@ -94,7 +98,9 @@ echo "== 冒烟 1/2：任务清单 =="
 echo "   任务总数：$(grep -c 'Mjlab-' /tmp/list_envs.txt || true)"
 
 echo
-echo "== 冒烟 2/2：64 envs × 5 迭代 =="
-WANDB_MODE=offline "$VENV/bin/train" Mjlab-Velocity-Flat-Booster-K1 --env.scene.num-envs 64 --agent.max-iterations 5
+echo "== 冒烟 2/2：32 envs × 3 迭代（停球任务）=="
+WANDB_MODE=offline "$VENV/bin/train" Mjlab-Trapping-Flat-Booster-K1 --env.scene.num-envs 32 --agent.max-iterations 3
+echo "== 冒烟 3/3：任务自检（奖励表 / 观测维 / u* 机制）=="
+"$VENV/bin/python" scripts/check_task.py --num-envs 8 --steps 40
 echo
 echo "P0 完成"

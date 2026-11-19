@@ -1,9 +1,15 @@
+[build-system]
+# 本包要装成可编辑安装（`uv pip install -e .`），因为 mjlab 靠 entry point 发现任务：
+#   [project.entry-points."mjlab.tasks"] → list_envs / train 才看得见我们的任务。
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "k1-dribble"
-version = "0.1.0"
-description = "Booster K1 带球任务（基于 booster_mjlab / mjlab）"
+name = "k1-trapping"
+version = "0.2.0"
+description = "Booster K1 停球（trapping）任务：接触期速度匹配 + 受控减速（基于 booster_mjlab / mjlab）"
 requires-python = ">=3.13"
-# 依赖故意留空，由 scripts/setup.sh 用 `uv pip install` 逐个装。
+# 运行依赖故意留空，由 scripts/setup.sh 用 `uv pip install` 逐个装。
 #
 # 为什么不用 uv 的项目模式（`uv sync` + [tool.uv.sources]）：
 #   booster_mjlab/pyproject.toml 里写死了 mjlab 的 git 源
@@ -13,5 +19,9 @@ requires-python = ">=3.13"
 #   ⇒ 改用 pip 模式：上游 pyproject 一个字不动，mjlab 用本地可编辑安装满足依赖。
 dependencies = []
 
-[tool.uv]
-package = false
+[project.entry-points."mjlab.tasks"]
+# mjlab 启动时扫这个 group，import 一次即完成注册。
+k1_trapping = "k1_trapping.tasks"
+
+[tool.setuptools.packages.find]
+where = ["src"]
