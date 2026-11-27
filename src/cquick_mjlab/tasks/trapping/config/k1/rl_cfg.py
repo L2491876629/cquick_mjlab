@@ -11,7 +11,7 @@ from booster_mjlab.rl.config import RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg
 from mjlab.rl import RslRlModelCfg
 
 
-def k1_trapping_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+def trapping_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
   return RslRlOnPolicyRunnerCfg(
     actor=RslRlModelCfg(
       hidden_dims=(512, 256, 128),

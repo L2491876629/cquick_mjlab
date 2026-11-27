@@ -1,7 +1,7 @@
 """任务自检：奖励表 / 观测维数 / u* 机制是否真的在动。
 
 用法（WSL）：
-    cd ~/k1_trapping && export LD_LIBRARY_PATH=/usr/lib/wsl/lib
+    cd ~/cquick_mjlab && export LD_LIBRARY_PATH=/usr/lib/wsl/lib
     .venv/bin/python scripts/check_task.py --num-envs 8
 
 它做的事（每步都断言，不是打印看看）：

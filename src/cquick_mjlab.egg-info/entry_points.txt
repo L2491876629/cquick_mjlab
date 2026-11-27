@@ -1,0 +1,2 @@
+[mjlab.tasks]
+cquick_mjlab = cquick_mjlab.tasks

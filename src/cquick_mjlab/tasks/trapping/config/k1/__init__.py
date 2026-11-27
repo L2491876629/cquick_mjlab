@@ -13,7 +13,7 @@ from booster_mjlab.rl.runner import BoosterOnPolicyRunner
 from mjlab.tasks.registry import register_mjlab_task
 
 from .env_cfgs import make_trapping_env_cfg
-from .rl_cfg import k1_trapping_ppo_runner_cfg
+from .rl_cfg import trapping_ppo_runner_cfg
 
 TASK_ID = "Mjlab-Trapping-Flat-Booster-K1"
 
@@ -21,7 +21,7 @@ register_mjlab_task(
   task_id=TASK_ID,
   env_cfg=make_trapping_env_cfg(),
   play_env_cfg=make_trapping_env_cfg(play=True),
-  rl_cfg=k1_trapping_ppo_runner_cfg(),
+  rl_cfg=trapping_ppo_runner_cfg(),
   runner_cls=BoosterOnPolicyRunner,
 )
 

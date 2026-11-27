@@ -87,7 +87,7 @@ echo "--- 5c torch（单独一步，方便失败时只重跑它）---"
 
 echo "--- 5d 本包（可编辑安装，mjlab 靠 entry point 发现任务）---"
 "$UV" pip install --python "$PY" --no-deps --no-build-isolation -e .
-"$PY" -c "import k1_trapping; print('   k1_trapping', k1_trapping.__version__)"
+"$PY" -c "import cquick_mjlab; print('   cquick_mjlab', cquick_mjlab.__version__)"
 
 echo "== 6/6 依赖快照 =="
 "$UV" pip freeze --python "$PY" > requirements.lock

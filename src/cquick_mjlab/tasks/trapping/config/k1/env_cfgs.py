@@ -31,7 +31,7 @@ import math
 from booster_mjlab.environment.ball.ball_constants import get_ball_cfg
 from booster_mjlab.tasks.velocity.config.k1.env_cfgs import booster_k1_flat_env_cfg
 from booster_mjlab.tasks.velocity.mdp.velocity_command import UniformVelocityCommandCfg
-from k1_trapping.tasks.trapping.mdp.trapping_action import TrappingActionCfg, LEG_JOINTS, ARM_JOINTS, HEAD_JOINTS
+from cquick_mjlab.tasks.trapping.mdp.trapping_action import TrappingActionCfg, LEG_JOINTS, ARM_JOINTS, HEAD_JOINTS
 
 import mjlab.envs.mdp as base_mdp
 from mjlab.envs import ManagerBasedRlEnvCfg
@@ -43,10 +43,10 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity import mdp as vel_mdp
 from mjlab.utils.noise import UniformNoiseCfg as Unoise
 
-from k1_trapping.tasks.trapping.mdp import events as trap_events
-from k1_trapping.tasks.trapping.mdp import observations as trap_obs
-from k1_trapping.tasks.trapping.mdp import rewards as trap_rew
-from k1_trapping.tasks.trapping.mdp.u_star import UStarCommandCfg
+from cquick_mjlab.tasks.trapping.mdp import events as trap_events
+from cquick_mjlab.tasks.trapping.mdp import observations as trap_obs
+from cquick_mjlab.tasks.trapping.mdp import rewards as trap_rew
+from cquick_mjlab.tasks.trapping.mdp.u_star import UStarCommandCfg
 
 
 #: 1/dt：把附件3 的「每步」权重换成 mjlab 的「每秒」权重（见文件头）。

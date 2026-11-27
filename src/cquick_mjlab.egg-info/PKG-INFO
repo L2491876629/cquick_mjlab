@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: cquick-mjlab
+Version: 0.3.0
+Summary: CQuick 战队 mjlab 训练库：K1 机器人的任务集合（当前含 trapping 停球），基于 booster_mjlab / mjlab
+Requires-Python: >=3.13

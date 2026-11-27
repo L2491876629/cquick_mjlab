@@ -5,12 +5,12 @@ import torch
 
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from k1_trapping.tasks.trapping.mdp.head_controller import HeadMotionEquivalent
-from k1_trapping.tasks.trapping.mdp.arm_controller import ArmKeyFrameEquivalent
-from k1_trapping.tasks.trapping.mdp.perception import BallPerceptionAdapter, PerceptionConfig
-from k1_trapping.tasks.trapping.mdp.state_machine import TrappingState, TrappingStateMachine
-from k1_trapping.tasks.trapping.deployment_contract import METADATA, metadata_dict
-from k1_trapping.tasks.trapping.contract import LEG_JOINTS, ARM_JOINTS, HEAD_JOINTS
+from cquick_mjlab.tasks.trapping.mdp.head_controller import HeadMotionEquivalent
+from cquick_mjlab.tasks.trapping.mdp.arm_controller import ArmKeyFrameEquivalent
+from cquick_mjlab.tasks.trapping.mdp.perception import BallPerceptionAdapter, PerceptionConfig
+from cquick_mjlab.tasks.trapping.mdp.state_machine import TrappingState, TrappingStateMachine
+from cquick_mjlab.tasks.trapping.deployment_contract import METADATA, metadata_dict
+from cquick_mjlab.tasks.trapping.contract import LEG_JOINTS, ARM_JOINTS, HEAD_JOINTS
 
 def test_joint_contract():
     assert len(LEG_JOINTS) == 12
