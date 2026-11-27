@@ -10,6 +10,7 @@ charset-normalizer==3.5.2
 click==8.5.0
 cloudpickle==3.1.2
 contourpy==1.4.0
+-e file:///home/ros2/cquick_mjlab
 cryptography==50.0.2
 cuda-bindings==13.4.4
 cuda-pathfinder==1.8.4
@@ -24,6 +25,7 @@ etils==1.14.0
 executing==2.3.0
 fabric==3.2.3
 filelock==4.2.4
+flatbuffers==25.12.19
 fonttools==4.67.0
 fsspec==2026.9.0
 gitdb==4.0.12
@@ -81,6 +83,7 @@ nvidia-nvshmem-cu13==3.4.5
 nvidia-nvtx==13.0.85
 onnx==1.23.2
 onnx-ir==1.1.0
+onnxruntime==1.32.0
 onnxscript==0.7.2
 opentelemetry-api==1.45.1
 opentelemetry-exporter-http-transport==0.66b1

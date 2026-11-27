@@ -1,18 +1,27 @@
-"""cquick_mjlab: CQuick 战队基于 mjlab 的训练库（K1 平台）。
+"""cquick_mjlab: CQuick 战队基于 mjlab 的训练库（当前平台 K1）。
 
-一个任务 = ``tasks/`` 下的一个子包；新增任务只在这里加目录，不改库本身。
+一个任务 = ``tasks/`` 下的一个子包；新增任务只加目录，不改库本身。
 
-目录约定：
-    tasks/<task>/                  任务注册（register_mjlab_task）+ env_cfg + mdp/
-      trapping/config/k1/          停球 · K1 变体（第一份实现，大创用）
-      trapping/mdp/                u_star | obs | rewards | events | action | 头臂控制器
-      dribble/                     带球（占位，未实现）
-    config/                        跨任务共享的标定与参数（ball_calib.py）
-    deploy/                        部署侧：obs_builder / ONNX+metadata 导出与校验
-    eval/                          指标与评测脚本
+## 目录约定
 
-本包通过 pyproject 的 ``[project.entry-points."mjlab.tasks"]`` 挂到 mjlab 上，
-所以 ``list_envs`` 能看见这里注册的每个任务（当前：``Mjlab-Trapping-Flat-Booster-K1``）。
+    tasks/<task>/                 任务本体（注册、env_cfg、观测/奖励/命令项）
+      <task>/config/<robot>/      任务 × 机型变体（env_cfgs.py + rl_cfg.py）
+      <task>/contract.py          该任务的部署契约数值（关节、动作 scale、默认站姿）
+      <task>/deployment_contract.py  把契约填成 ExportMetadata
+    deploy/                       部署侧机制（与任务无关）：metadata / onnx / obs 拼装 / 推理
+    eval/                         评测（与任务无关）：跑 episode、算指标、出 json/csv
+    runinfo.py                    一次训练的参数快照（写进 run 目录 params/summary.json）
+    runner.py                     库级 PPO runner（挂参数快照 + ONNX 契约标注）
+    config/                       跨任务共享标定（ball_calib.py：球物性）
+
+## 三条命令
+
+    bash scripts/quickstart.sh                     # 环境 + 任务 + 契约，全绿再训练
+    train Mjlab-Trapping-Flat-Booster-K1 --env.scene.num-envs 256 --agent.max-iterations 1000
+    python -m cquick_mjlab.eval rollout --task Mjlab-Trapping-Flat-Booster-K1 --onnx <run>.onnx
+
+本包通过 ``[project.entry-points."mjlab.tasks"]`` 挂到 mjlab 上，
+``list_envs`` 能看到这里注册的每个任务（当前：``Mjlab-Trapping-Flat-Booster-K1``）。
 """
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"

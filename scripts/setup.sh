@@ -80,7 +80,8 @@ echo "--- 5b 运行依赖（mjlab 的 + booster 的额外项）---"
   "mediapy>=1.2.7" "numpy" "imageio-ffmpeg" "tensordict" \
   "rsl-rl-lib==5.5.1" "tensorboard>=2.20.0" "onnxscript>=0.5.4" "wandb>=0.22.3" \
   "GitPython>=3.1.57" "lxml" \
-  "huggingface-hub" "pandas" "pyarrow"
+  "huggingface-hub" "pandas" "pyarrow" \
+  "onnx" "onnxruntime"
 
 echo "--- 5c torch（单独一步，方便失败时只重跑它）---"
 "$UV" pip install --python "$PY" "torch>=2.14.0"

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cquick-mjlab"
-version = "0.3.0"
+version = "0.3.1"
 description = "CQuick 战队 mjlab 训练库：K1 机器人的任务集合（当前含 trapping 停球），基于 booster_mjlab / mjlab"
 requires-python = ">=3.13"
 # 运行依赖故意留空，由 scripts/setup.sh 用 `uv pip install` 逐个装。

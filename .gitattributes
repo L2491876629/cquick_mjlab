@@ -1,0 +1,20 @@
+# 二进制/大文件：不进 diff、不做文本合并
+*.pt binary
+*.pth binary
+*.onnx binary
+*.npz binary
+*.pkl binary
+*.mp4 binary
+*.db binary
+
+# 生成物：语言统计里不算我们写的代码
+logs/** linguist-vendored
+wandb/** linguist-vendored
+third_party/** linguist-vendored
+
+# 换行符统一（WSL / Windows 双端）
+*.py text eol=lf
+*.sh text eol=lf
+*.md text
+*.yaml text
+*.toml text

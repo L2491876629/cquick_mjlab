@@ -1,5 +1,14 @@
 """Deterministic head/arm controllers used by the trapping action term.
 
+⚠️ 定位（用户 2026-11-28 定的口径）：这两个控制器**不是 K1 平台事实**，而是
+**B-Human 语义的对齐件** —— `HeadMotionModel`（头跟球）与 `ArmKeyFrameEngine`
+（臂关键帧）的仿真等价物。它们存在的唯一理由，是让"策略只出 12 个腿关节"
+这一版部署接口在仿真里自洽。
+
+因此：若以后改成 22 维动作输出（头臂也交给网络），**这一整个文件连同
+`trapping_action.py` 里的 `_deterministic_upper_body()` 可以直接摘掉**，
+而 `contract.py` 的关节名与 action scale 不受影响。
+
 These are simulation-side equivalents of the B-Human request semantics: head
 tracks a ball in robot coordinates and arms select a named keyframe. They are
 not RL outputs and do not remove the corresponding joints from the physics.

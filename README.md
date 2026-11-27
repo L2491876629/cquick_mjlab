@@ -1,116 +1,206 @@
-# cquick_mjlab：CQuick 战队 mjlab 训练库（K1）
+# cquick_mjlab：CQuick 战队 mjlab 训练库
 
-战队自己的训练库。**一个任务 = `tasks/` 下的一个子包**，新增任务只加目录、不动库本身。
-当前只有一个任务：`tasks/trapping/`（大创「泊球」停球），注册名 `Mjlab-Trapping-Flat-Booster-K1`。
+战队自己的训练库：**一个任务 = `tasks/` 下的一个子包**，新增任务只加目录、不动库本身。
+当前唯一已实现任务是 `tasks/trapping/`（大创「泊球」停球），注册名 `Mjlab-Trapping-Flat-Booster-K1`。
 
-本目录是**训练/部署代码的唯一真相源**（WSL `~/cquick_mjlab`）。D 盘 `D:\K1机器人项目\机器人大创\` 只放方案、实验记录与上游只读快照；课题规格以 `01-立项\立项技术方案与设计\立项任务书-泊球.md` 与附件为准。
+代码/权重/日志的唯一真相 = WSL `~/cquick_mjlab`。D 盘 `D:\K1机器人项目\机器人大创\` 放方案、实验记录与上游只读快照。
 
-## 库结构约定
+---
+
+## 1. 快速开始（拿到仓库后照着敲）
+
+```bash
+# 0) 前提：WSL2 Ubuntu-22.04 + NVIDIA 驱动 + 已装 uv（没有就 pip install --user uv）
+git clone <仓库地址> ~/cquick_mjlab && cd ~/cquick_mjlab
+
+# 1) 装环境（下载 mjlab / booster_mjlab 两个上游 + 依赖，约 7 GB，20–40 min）
+bash scripts/setup.sh
+
+# 2) 自检：环境 / GPU / 任务注册 / 契约，全绿再训练
+bash scripts/quickstart.sh            # 加 --gpu 会多跑一次 8 env × 4 步冒烟
+```
+
+看到 `ALL GREEN` 就可以开训：
+
+```bash
+cd ~/cquick_mjlab && source scripts/env.sh
+WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 \
+    --env.scene.num-envs 256 --agent.max-iterations 1000 --agent.run-name stage0
+```
+
+> `third_party/`（mjlab、booster_mjlab，约 232 MB）**不在 git 里**，由 `setup.sh` 按固定 SHA 拉取。
+> 克隆下来直接 `train` 会 `ImportError`——必须先跑第 1 步。
+
+---
+
+## 2. 目录结构
 
 ```text
 cquick_mjlab/
 ├── src/cquick_mjlab/
-│   ├── __init__.py               库身份与目录约定
-│   ├── config/                   跨任务共享的标定（ball_calib.py：球物性）
-│   ├── deploy/                   部署侧：obs_builder / ONNX+metadata 导出与校验（待建）
-│   ├── eval/                     指标与评测脚本（待建）
+│   ├── contract / deploy / eval / runinfo / runner   ← 库级，与任务无关
+│   ├── config/ball_calib.py       跨任务共享标定（球物性，P3 待填）
 │   └── tasks/
-│       ├── __init__.py           import_packages 递归导入 ⇒ 任务在 import 时自动注册
-│       ├── trapping/             ★ 停球（唯一已实现任务）
-│       │   ├── contract.py       关节契约（12 腿 / 2 头 / 8 臂）—— 部署侧唯一真相
-│       │   ├── deployment_contract.py  22 槽 metadata + ONNX 标注/校验
-│       │   ├── config/k1/        任务 × 机型变体：env_cfgs.py（接线总表）+ rl_cfg.py（PPO）
-│       │   └── mdp/              u_star | observations | rewards | events
-│       │                         trapping_action | controllers | state_machine | perception
-│       └── dribble/              带球（占位，未实现）
-├── tests/test_contracts.py       无仿真纯 Python 契约自检（7 项）
-├── scripts/{env.sh,check_task.py,setup.sh}
-├── third_party/{mjlab,booster_mjlab}   只读，`git diff` 必须为空
-├── logs/rsl_rl/<experiment_name>/      训练日志与 checkpoint
-├── weights/                            选定权重（训练后手动归档）
-└── wandb/                              离线 run 目录
+│       ├── __init__.py            import_packages 递归导入 ⇒ 任务 import 即注册
+│       ├── trapping/              ★ 停球
+│       │   ├── contract.py        关节名 / 动作 scale / 默认站姿（唯一来源）
+│       │   ├── deployment_contract.py  12 动作 / 64 观测的导出契约
+│       │   ├── config/k1/         env_cfgs.py（接线总表）+ rl_cfg.py（PPO）+ 注册
+│       │   └── mdp/               u_star | observations | rewards | events
+│       │                          trapping_action | controllers | state_machine | perception
+│       └── dribble/               占位（未实现）
+├── deploy/                        部署侧机制
+│   ├── metadata.py                ExportMetadata（契约的机器可读形式）
+│   ├── onnx_tools.py              标注 / 校验 ONNX
+│   ├── obs_builder.py             按契约拼 64 维观测（拼错会报错，不静默）
+│   ├── policy.py                  ONNX 推理封装
+│   └── __main__.py                CLI：info / check / annotate / obs / export-metadata
+├── eval/                          评测
+│   ├── rollout.py                 在仿真里跑 N 个 episode（auto_reset=False）
+│   ├── metrics.py                 指标与汇总
+│   └── __main__.py                CLI：rollout / report
+├── runinfo.py                     训练参数快照
+├── runner.py                      库级 PPO runner（快照 + ONNX 标注，失败不影响训练）
+├── scripts/{setup.sh, quickstart.sh, env.sh, check_task.py}
+├── tests/{test_contracts.py, test_registry.py}   纯 CPU，不建仿真
+├── third_party/{mjlab, booster_mjlab}            只读，`git diff` 必须为空
+├── logs/rsl_rl/<experiment_name>/<run>/          训练产物（不入 git）
+└── weights/                                      选定的权重与 metadata（手动归档）
 ```
 
-规则：`tasks/<task>/config/<robot>/` 才是「任务 × 机型」的落点（例：`trapping/config/k1/`），
-以后有 T1 或其他机型就加 `trapping/config/t1/`，同一个任务的 `mdp/` 共用。
+规则：`tasks/<task>/config/<robot>/` 是「任务 × 机型」的落点；以后有 T1 等机型就加
+`trapping/config/t1/`，同一个任务的 `mdp/` 共用。**机器人的关节名与动作 scale 现在放在
+`trapping/contract.py`**（只有一个任务时不做空分层）；出现第二个任务要复用时，整体搬到
+`src/cquick_mjlab/robots/k1/`——触发条件写在那个文件的文档字符串里。
 
-## 加一个新任务（三步）
+---
 
-1. 建 `src/cquick_mjlab/tasks/<task>/`：`__init__.py` 里调 `register_mjlab_task(task_id=..., env_cfg=..., play_env_cfg=..., rl_cfg=..., runner_cls=...)`（照抄 `tasks/trapping/config/k1/__init__.py`）。
-2. `env_cfgs.py` 从 `booster_mjlab.tasks.velocity...` 继承基线，再改动作/观测/奖励/事件（照抄 `tasks/trapping/config/k1/env_cfgs.py`，里面每个改动都标了判据）。
-3. 跑 `list_envs | grep <你的任务>`，出现即注册成功；再按下面「三道检查」验一遍。
+## 3. 一次训练会产出什么
 
-不需要改 `pyproject.toml`：entry point 只指向 `cquick_mjlab.tasks`，`import_packages` 会把新子包自动导进来。
+```text
+logs/rsl_rl/k1_trapping/2026-11-28_04-07-08_stage0/
+├── model_0.pt ... model_1000.pt      每 save_interval 个迭代一份
+├── <run>.onnx                        每次存 checkpoint 同步导出（含部署契约 metadata）
+├── params/
+│   ├── summary.json                  ★ 本次训练生效的参数快照（见下）
+│   ├── metadata.json                 部署契约（12 动作 / 64 观测 / 顺序 / scale）
+│   ├── env.yaml                      框架全量环境配置（几千行，兜底用）
+│   └── agent.yaml                    框架全量训练配置
+├── git/{cquick_mjlab,mjlab}.diff     当时的代码改动
+└── events.out.tfevents.*             TensorBoard 曲线
+```
 
-## 环境
+`params/summary.json` 是复盘入口，按层组织：
+
+| 层 | 里面有什么 | 从哪来 |
+|---|---|---|
+| `env.sim` | 物理步长、decimation、nconmax/njmax、solver、地形 | 上游 K1 平地任务 |
+| `robot` | 22 关节名与顺序、默认站姿、限位、执行器 kp/kd/力矩/速度上限、执行器延迟 | `k1_constants.py` |
+| `ball` | 半径、质量、三轴摩擦、滚阻 C_r、DR 区间 | `ball_constants.py` + env_cfgs 的 DR 事件 |
+| `task` | 动作项、观测项与维数、命令项、终止项、事件、课程 | `tasks/trapping/config/k1/env_cfgs.py` |
+| `rewards` | 19 项逐项权重（每秒口径 + 折算成每步）、正负权重和 | 同上 |
+| `train` | PPO 超参、网络结构、envs、步数、迭代上限、seed | `rl_cfg.py` |
+| `code` | git commit、是否有未提交改动、包版本、任务 ID | git |
+| `host` | GPU、torch/CUDA 版本、主机名 | 运行时 |
+
+---
+
+## 4. 部署侧（`deploy/`）
 
 ```bash
-cd ~/cquick_mjlab
-source scripts/env.sh          # 固定 LD_LIBRARY_PATH + PATH 指向 .venv
+# 看模型结构 + 里面写了什么 metadata
+python -m cquick_mjlab.deploy info --onnx logs/.../<run>.onnx
+
+# 校验：形状、dtype、动作/观测维数、metadata 与契约是否一致（不一致直接非 0 退出）
+python -m cquick_mjlab.deploy check --onnx logs/.../<run>.onnx --metadata logs/.../params/metadata.json
+
+# 打印 64 维观测的拼装顺序 + 12 个动作的映射关系（给 B-Human 侧照着接）
+python -m cquick_mjlab.deploy obs --metadata logs/.../params/metadata.json
+
+# 给任意一个旧 ONNX 补上契约 metadata（保留上原有的 joint_names 等）
+python -m cquick_mjlab.deploy annotate --onnx x.onnx --metadata logs/.../params/metadata.json
 ```
 
-`.venv` 是 uv 建的 Python 3.13 独立环境（**不复用** WSL conda `ml`：py3.10 + torch 版本与 mjlab 栈三处硬冲突）。
-重装/迁移见 `scripts/setup.sh`（幂等）；两个上游装成 editable + `--no-deps`，因为它们的 pyproject 把依赖写死到 github.com 与 pypi.nvidia.com。
+契约四件事（写进 `params/metadata.json` 与 ONNX metadata）：
 
-## trapping 任务：已实现的接口
+1. 输入 `obs[1,64]`，顺序见 `observation_names`；
+2. 输出 `actions[1,12]`，顺序见 `action_names`；
+3. 执行 `target = default_joint_pos + clip(a,-1,1) * action_scale`（rad）；
+4. 头 2 + 臂 8 个关节由确定性控制器给，不由策略输出。
 
-| 接口 | 当前值 | 判据 |
-|---|---:|---|
-| 策略动作 | **12 维** | 双腿 12 个关节位置目标；不输出步频 |
-| 物理模型 | 22 DoF | 头、臂仍在 MJCF 动力学内 |
-| actor 观测 | 当前实现 **64 维** | 运行时自检；最终维度尚未由方案锁定 |
-| critic 观测 | 89 维 | 含仿真特权量，不部署 |
-| 控制频率 | 50 Hz 策略 / 500 Hz 物理 | 0.005 s × decimation 4 |
-| 导出 | ONNX **64→12** | `deploy/` 落地时要再 smoke 一次 |
+**obs 归一化已经并进 ONNX**（图里有 `/obs_normalizer/Sub|Div`），部署侧喂原始观测，不要再归一化一次。
 
-当前 64 维逐项：`base_ang_vel(3) + projected_gravity(3) + leg_q(12) + leg_dq(12) + last_action(12) + u*(5) + ball_pos_b(3) + ball_vel_b(3) + upper_body_q(10) + ball_visible(1)`。
+---
 
-`rl_cfg.py` 里的 `experiment_name` 保持 `k1_trapping`（= `logs/rsl_rl/k1_trapping/`），改它会断掉已有 checkpoint 的续训路径。
-
-## 一次完整工作流
+## 5. 评测（`eval/`）
 
 ```bash
-cd ~/cquick_mjlab
-source scripts/env.sh
-list_envs | grep Mjlab-Trapping
-python scripts/check_task.py --num-envs 8 --steps 30
-WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 --env.scene.num-envs 256 --agent.max-iterations 1000 --agent.run-name stage0
+python -m cquick_mjlab.eval rollout --task Mjlab-Trapping-Flat-Booster-K1 \
+    --onnx logs/rsl_rl/k1_trapping/<run>/<run>.onnx \
+    --episodes 40 --num-envs 4 --out eval.json --csv eval.csv
+
+python -m cquick_mjlab.eval report --json eval.json     # 只看结果
 ```
 
-训练成功判据：退出码 0；日志出现 `Learning iteration`；生成 `model_*.pt` 和同目录 `.onnx`。8 GB 显存从 256 或 512 envs 开始，确认显存后再上 1024。
+指标（都在 `eval/metrics.py` 里定义）：成功率、被弹回率、终止原因分布、回合步数、
+终止时球速、回合内最低球速、球脚最近距离、接触时间占比、落在 u\* 窗口占比、
+窗口内脚速误差、动作饱和比例。
 
-回放：
+设计要点：**不开 auto-reset**（否则终止瞬间读到的是下一局的球状态）、用 ONNX 推理
+（跑的就是要上真机的那份产物）、固定 seed、判据直接读任务里已有的 `success`/`reverse`
+（评测不自己造一套判据）。
+
+---
+
+## 6. 加一个新任务（三步）
+
+1. 建 `src/cquick_mjlab/tasks/<task>/`：`config/<robot>/__init__.py` 里调
+   `register_mjlab_task(task_id=..., env_cfg=..., play_env_cfg=..., rl_cfg=..., runner_cls=...)`
+   （照抄 `tasks/trapping/config/k1/__init__.py`；runner 用**工厂函数**，见那里的说明）。
+2. `env_cfgs.py` 从 `booster_mjlab.tasks.velocity...` 继承基线，再改动作/观测/奖励/事件
+   （每个改动都标了判据的写法见 trapping 那份）。
+3. `list_envs | grep <你的任务>` 出现即注册成功；再跑 `bash scripts/quickstart.sh`。
+
+`pyproject.toml` 不用改：entry point 只指向 `cquick_mjlab.tasks`，`import_packages` 会自动导入新子包。
+
+---
+
+## 7. 检查清单
 
 ```bash
-play Mjlab-Trapping-Flat-Booster-K1 --agent trained --checkpoint-file logs/rsl_rl/k1_trapping/<run>/model_1000.pt --num-envs 1 --video True --video-length 200
+bash scripts/quickstart.sh --gpu         # 环境 + 契约 + 注册 + GPU 冒烟，一条搞定
+python tests/test_contracts.py           # 7 项：头臂控制、感知延迟、状态机、metadata
+python tests/test_registry.py            # 9 项：注册表、动作/观测契约、scale 单一来源、ONNX 工具
 ```
 
-`play --video True` 不自动退出，录完后用 `timeout 90 ...` 包住；返回 124 且 mp4 已生成是正常行为。
+必须重跑的时机：改 action 顺序/scale、改 obs 项、改奖励键名、升级上游、改默认站姿。
+`test_registry.py` 里的 `test_default_pose_matches_upstream` 会在上游改默认站姿时变红——
+这是故意的，比人肉记可靠。
 
-曲线：`tensorboard --logdir logs/rsl_rl --port 6006`。
-看趋势：残余球速、脚速跟踪误差、成功率、摔倒/非法接触率；不能只看 reward 终值。
+---
 
-## 改完必跑的三道检查
+## 8. 不要随便改的三个名字
 
-```bash
-python tests/test_contracts.py
-python scripts/check_task.py --num-envs 8 --steps 30
-WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 --env.scene.num-envs 8 --agent.max-iterations 2 --agent.run-name contract_smoke
-```
+| 名字 | 现在 | 改了会怎样 |
+|---|---|---|
+| 任务 ID | `Mjlab-Trapping-Flat-Booster-K1` | 已训练 checkpoint 的 experiment/日志路径、文档、B-Human 侧全部要对齐 |
+| `experiment_name` | `k1_trapping`（= `logs/rsl_rl/k1_trapping/`） | 断掉已有 checkpoint 的续训路径 |
+| 契约名 | `k1-trapping-v2` | 部署侧按版本号对齐；动作顺序/scale/观测布局一变就必须升版本 |
 
-当前环境没有安装 `pytest`，契约测试提供了可直接执行的 runner；不要把「pytest 未安装」误报成代码失败。
+---
 
-## trapping 代码如何对应立项计划
+## 9. 大文件与 git
 
-1. **F1 契约**：`trapping_action.py` 用名字锁定 12 个腿关节；`check_task.py` 断言动作 12、当前 actor 64。
-2. **F2 头臂控制**：头部按机体系球位算 yaw/pitch，球丢失保持当前目标；手臂按 `default/protect/exit` 选关键帧。它们不占 policy action，但头臂关节仍由同一个 22 维位置目标写入。
-3. **F3/F4 停球环境**：球实体、球脚接触、延迟/噪声、u*(t)、reset 来球、球物性随机化；不把步频作为策略输出。
-4. **F5 奖励**：7 项停球奖励，踢球/速度指令奖励已清；权重按 mjlab 每秒口径 ×50 换算。
-5. **F7 导出**：自定义动作继承 `JointPositionAction` 的类型契约并提供 22 槽 metadata，`deployment_contract.annotate_onnx()` 把框架的 22 关节 metadata 改写成 12 维部署契约。
+- **不进 git**：`.venv/`、`third_party/`、`logs/`、`wandb/`、`*.egg-info/`（见 `.gitignore`）。
+- 权重与视频留在 `logs/`；要留档就手动拷到 `weights/` 并把 `params/metadata.json` 一起带上。
+- `.gitattributes` 把 `.pt/.onnx/.mp4` 标成 binary，避免 diff/合并把它们当文本处理。
 
-## 重要边界
+---
 
-- `third_party/mjlab` 与 `third_party/booster_mjlab` 不改；本包通过 editable import 与兼容层接入。
-- actor 只放可由本体/视觉估计的量；critic 的特权输入不用于部署。
-- 只完成仿真训练链；B-Human `TrappingEngine`/SimRobot/真机尚未改动，必须在仿真契约稳定后单独实施和测试。
+## 10. 当前边界
+
+- 只完成仿真训练链；B-Human `TrappingEngine`/SimRobot/真机尚未改动。
+- `mdp/state_machine.py`、`mdp/perception.py` 仍是**未接入**的设计件（写进运行时之前不算实现）。
+- 头/臂控制器是 B-Human 语义的仿真等价件，不是平台事实；改成 22 维动作输出时可整块摘掉。
+- 球物性标定 `config/ball_calib.py` 仍是 TODO（`is_ready() == False`）。
 - 新策略不上真机裸跑：吊架、软垫、第二人持急停、分级放行仍是硬门槛。

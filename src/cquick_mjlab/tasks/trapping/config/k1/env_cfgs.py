@@ -31,7 +31,15 @@ import math
 from booster_mjlab.environment.ball.ball_constants import get_ball_cfg
 from booster_mjlab.tasks.velocity.config.k1.env_cfgs import booster_k1_flat_env_cfg
 from booster_mjlab.tasks.velocity.mdp.velocity_command import UniformVelocityCommandCfg
-from cquick_mjlab.tasks.trapping.mdp.trapping_action import TrappingActionCfg, LEG_JOINTS, ARM_JOINTS, HEAD_JOINTS
+from cquick_mjlab.tasks.trapping.mdp.trapping_action import TrappingActionCfg
+
+# 关节名 / 动作 scale / 默认站姿的唯一来源（部署契约也用这一份，见 trapping/contract.py）
+from cquick_mjlab.tasks.trapping.contract import (
+  ARM_JOINTS,
+  LEG_ACTION_SCALE,
+  LEG_JOINTS,
+  HEAD_JOINTS,
+)
 
 import mjlab.envs.mdp as base_mdp
 from mjlab.envs import ManagerBasedRlEnvCfg
@@ -56,15 +64,8 @@ _PER_SEC: float = 50.0
 BALL_SIZE: int = 4
 BALL_RADIUS: float = 0.1032
 
-#: 只保留腿部的 5 条 scale 规则（12 个关节）。
-#: 上游的 K1_ACTION_SCALE 是「正则 → scale」，正则一条都不许落空，所以腿动作必须自己筛。
-_LEG_PATTERNS = ("Hip", "Knee", "Ankle")
-LEG_ACTION_SCALE: dict[str, float] = {
-  name: (0.35 if "Knee" in name else 0.1196875 if "Hip_Yaw" in name else
-         0.1915 if "Ankle" in name else 0.2125 if "Hip_Pitch" in name else 0.2375)
-  for name in LEG_JOINTS
-}
-LEG_ACTUATOR_REGEX = r".*_(Hip|Knee|Ankle)_.*"
+#: 动作 scale 来自 contract.py（与导出 metadata 共用同一份，不再各写一份）。
+#: 上游 K1_ACTION_SCALE 是「正则 → scale」，这里已经按 12 个腿关节展开好了。
 
 _FEET_SITES = ("left_foot", "right_foot")
 
@@ -150,7 +151,9 @@ def make_trapping_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     "projected_gravity": cfg.observations["actor"].terms["projected_gravity"],
     "leg_joint_pos": ObservationTermCfg(func=trap_obs.leg_joint_pos, params={"robot_cfg": leg_cfg}),
     "leg_joint_vel": ObservationTermCfg(func=trap_obs.leg_joint_vel, params={"robot_cfg": leg_cfg}),
-    "actions": ObservationTermCfg(func=base_mdp.last_action),
+    # 名字用 last_action（= 观测内容），与 deployment_contract 的 64 维声明逐字一致；
+    # 上游叫这个 term "actions"，改动只影响日志里的 term 名，不影响物理或网络输入。
+    "last_action": ObservationTermCfg(func=base_mdp.last_action),
     "u_star": ObservationTermCfg(func=base_mdp.generated_commands, params={"command_name": "u_star"}),
     "ball_pos_b": ObservationTermCfg(func=trap_obs.ball_pos_b, noise=Unoise(n_min=-0.02, n_max=0.02), delay_min_lag=2, delay_max_lag=6, delay_hold_prob=0.5),
     "ball_vel_b": ObservationTermCfg(func=trap_obs.ball_vel_b, noise=Unoise(n_min=-0.15, n_max=0.15), delay_min_lag=2, delay_max_lag=6, delay_hold_prob=0.5),
