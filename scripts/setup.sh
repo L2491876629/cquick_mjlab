@@ -8,7 +8,8 @@
 #           并把 torch 挂在 cu128/cpu 两个 extra 后面。
 #   ⇒ --no-deps 跳过这两处，再用阿里云镜像显式装依赖。
 set -eu
-cd /home/ros2/k1_trapping
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/.."
 W="$(pwd)"
 UV=/home/ros2/.local/bin/uv
 VENV="$W/.venv"

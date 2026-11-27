@@ -3,7 +3,7 @@ annotated-types==0.8.0
 anyio==4.15.1
 asttokens==3.0.2
 bcrypt==5.0.0
--e file:///home/ros2/k1_dribble/third_party/booster_mjlab
+-e file:///home/ros2/k1_trapping/third_party/booster_mjlab
 certifi==2026.10.23
 cffi==2.1.1
 charset-normalizer==3.5.2
@@ -55,7 +55,7 @@ matplotlib==3.11.2
 matplotlib-inline==0.2.2
 mdurl==0.1.2
 mediapy==1.2.7
--e file:///home/ros2/k1_dribble/third_party/mjlab
+-e file:///home/ros2/k1_trapping/third_party/mjlab
 mjviser==0.0.14
 ml-dtypes==0.6.0
 mpmath==1.3.0

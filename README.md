@@ -1,117 +1,94 @@
-# k1_trapping —— K1 停球（trapping）策略训练工作空间
+# k1_trapping：K1 泊球训练工作空间
 
-**这是唯一真相源。** 代码只在这里改；D 盘 `K1机器人项目\` 只放文档与上游阅读快照，
-Windows 侧用 VSCode Remote-WSL 打开本目录。
+代码、仿真、日志和权重的唯一真相源是 WSL `~/k1_trapping`；D 盘只放说明、实验记录和上游只读快照。课题规格以 `D:\K1机器人项目\机器人大创\01-立项\立项技术方案与设计\立项任务书-泊球.md` 与附件为准。
 
-> 本目录前身是 `~/k1_dribble`（带球任务，未做实质工作），2026-11-19 改名为停球。
-> 任务设计依据：`D:\K1机器人项目\机器人大创\01-立项\立项技术方案与设计\立项书-泊球.md`
-> 与 `附件3-奖励清单.md`。
+## 已实现的最终接口
 
-## 一分钟状态
+| 接口 | 当前值 | 判据 |
+|---|---:|---|
+| 策略动作 | **12 维** | 双腿 12 个关节位置目标；不输出步频 |
+| 物理模型 | 22 DoF | 头、臂仍在 MJCF 动力学内 |
+| actor 观测 | 当前实现 **64 维** | 运行时自检；最终维度尚未由方案锁定 |
+| critic 观测 | 89 维 | 含仿真特权量，不部署 |
+| 控制频率 | 50 Hz 策略 / 500 Hz 物理 | 0.005 s × decimation 4 |
+| 导出 | ONNX **64→12** | 纠正旧版错误口径后需重新 smoke |
 
-| 项 | 状态 |
-|---|---|
-| 任务注册 | ✅ `Mjlab-Trapping-Flat-Booster-K1`（`list_envs` 可见，总任务数 42） |
-| 环境构建 | ✅ 机器人 + FIFA 4 号球 + 球-脚接触传感器 |
-| u*(t) 生成器 | ✅ 作为 command term 实现，5 维进 obs，带感知延迟 |
-| 训练跑通 | ✅ 256 envs × 20 迭代 ≈ 0.95 s/迭代，无 NaN，checkpoint + ONNX 落盘 |
-| 自检脚本 | ✅ `scripts/check_task.py`（奖励表/观测维/机制探针三道断言） |
-| 学出停球 | ❌ 未开始（奖励权重需按附件3 §6 的顺序逐项开） |
+当前 64 维逐项：`base_ang_vel(3) + projected_gravity(3) + leg_q(12) + leg_dq(12) + last_action(12) + u*(5) + ball_pos_b(3) + ball_vel_b(3) + upper_body_q(10) + ball_visible(1)`。方案明确的是 12 维动作；观测最终维度仍以训练环境和 B-Human 两端运行时核对为准。
 
-## 常用命令
+## 一次完整工作流
 
 ```bash
-cd ~/k1_trapping && source scripts/env.sh     # LD_LIBRARY_PATH + .venv/bin 进 PATH
-
-list_envs | grep Trap                          # 确认任务在册
-python scripts/check_task.py --num-envs 8      # 三道自检（改奖励/观测后必跑）
-
-train Mjlab-Trapping-Flat-Booster-K1 \
-  --env.scene.num-envs 256 \
-  --agent.max-iterations 1000 \
-  --agent.run-name s1_stage0
-
-play Mjlab-Trapping-Flat-Booster-K1 \
-  --checkpoint-file logs/rsl_rl/k1_trapping/<时间戳>/model_500.pt
-
-tensorboard --logdir logs/rsl_rl
+cd ~/k1_trapping
+source scripts/env.sh
+list_envs | grep Mjlab-Trapping
+python scripts/check_task.py --num-envs 8 --steps 30
+WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 --env.scene.num-envs 256 --agent.max-iterations 1000 --agent.run-name stage0
 ```
 
-- **`--num-envs` 只在 `play` 有；`train` 写 `--env.scene.num-envs`**（照抄会报 Unrecognized options）。
-- 8 GB 显存（RTX 5060 Laptop）：256 envs ≈ 0.95 s/iter；1024 envs 约 8–13 s/iter。
-- **不要用 `uv run`**（会触发 `uv sync` 按空依赖修剪环境）；用 `.venv/bin/<cmd>` 或 `source scripts/env.sh`。
+训练成功判据：退出码 0；日志出现 `Learning iteration`；生成 `model_*.pt` 和同目录 `.onnx`。8 GB 显存从 256 或 512 envs 开始，确认显存后再上 1024。
 
-## 目录
+回放：
 
+```bash
+play Mjlab-Trapping-Flat-Booster-K1 --agent trained --checkpoint-file logs/rsl_rl/k1_trapping/<run>/model_1000.pt --num-envs 1 --video True --video-length 200
 ```
-~/k1_trapping/
-├── pyproject.toml        工程定义 + mjlab 任务 entry point（`k1_trapping = "k1_trapping.tasks"`）
-├── .venv/                Python 3.13（≈6.6 GB，迁移时排除）
-├── third_party/
-│   ├── mjlab/            框架（pin b517e0c，只读）
-│   └── booster_mjlab/    K1 集成（pin d0b9567，只读，git diff 必须为空）
+
+`play --video True` 不自动退出，录完后用 `timeout 90 ...` 包住；返回 124 且 mp4 已生成是正常行为。
+
+曲线：
+
+```bash
+tensorboard --logdir logs/rsl_rl --port 6006
+```
+
+看趋势：残余球速、脚速跟踪误差、成功率、摔倒/非法接触率；不能只看 reward 终值。
+
+## 目录树
+
+```text
+k1_trapping/
 ├── src/k1_trapping/
-│   ├── tasks/trapping/
-│   │   ├── mdp/u_star.py         ★ 核心：u*(t) 速度剖面（command term）
-│   │   ├── mdp/rewards.py        7 项停球奖励 + 3 个窗口门控包装
-│   │   ├── mdp/observations.py   机体系球位姿
-│   │   ├── mdp/events.py         reset_ball（极坐标来球 + 球速课程）
-│   │   └── config/k1/            env_cfgs.py（全部接线）/ rl_cfg.py / 注册
-│   └── config/ball_calib.py      球参数标定（待 P3 填）
-├── scripts/
-│   ├── setup.sh          环境重建（幂等）
-│   ├── env.sh            source 一次
-│   └── check_task.py     ★ 自检：奖励表 / 观测维 / u* 机制探针
-├── logs/                 logs/rsl_rl/k1_trapping/<时间戳>/（含 model_*.pt 与 .onnx）
-└── weights/              选出来的 ckpt / 部署包
+│   ├── tasks/trapping/config/k1/
+│   │   ├── env_cfgs.py       场景、64/90 维观测、12 维动作、奖励、事件接线
+│   │   └── rl_cfg.py         PPO 网络与训练参数
+│   └── tasks/trapping/mdp/
+│       ├── trapping_action.py 12 维腿动作；每个物理子步写全 22 关节
+│       ├── head_controller.py 头部跟球/丢失保持
+│       ├── arm_controller.py  手臂 default/protect/exit 关键帧
+│       ├── controllers.py     确定性控制器实现
+│       ├── u_star.py           接触期速度剖面
+│       ├── observations.py     部署观测函数
+│       ├── rewards.py/events.py
+│       └── ...
+├── tests/test_contracts.py    无仿真纯 Python 契约自检
+├── scripts/check_task.py      GPU 任务自检
+├── scripts/env.sh             环境入口
+├── third_party/               只读、禁止改
+├── logs/                      训练日志与 checkpoint
+└── weights/                   选定权重（训练后手动归档）
 ```
 
-## 任务规格（实测，不是设计值）
+## 代码如何对应立项计划
 
-| 项 | 值 | 说明 |
-|---|---|---|
-| 控制频率 | 50 Hz | `decimation=4` × 物理 5 ms |
-| episode | 4 s | 球 0.9–1.6 m、1.0–1.8 m/s ⇒ 0.5–1.6 s 到位 + settle |
-| 动作 | **22 维全关节** | 见下「与方案的偏差 1」 |
-| actor obs | **83 维** | ang_vel 3 + grav 3 + q 22 + dq 22 + last_action 22 + u*(5) + 球位 3 + 球速 3 |
-| critic obs | 99 维 | 加机体线速度 3 / 足高 2 / 足气时 2 / 足接触 2 / 足力 6 / 球速标量 1（真值，无延迟） |
-| 奖励 | 19 项 | 上游 12 项（摘掉 2 项速度跟踪、1 项站立姿态）+ 7 项停球 |
-| 球 | FIFA 4 号 | r=0.1032 m、m=0.370 kg；摩擦三轴 ±20% DR、惯量 ±6% |
-| 球观测延迟 | 2–6 步（40–120 ms） | `delay_min_lag/max_lag`；u* 规划用固定 2 步（40 ms） |
+1. **F1 契约**：`trapping_action.py` 用名字锁定 12 个腿关节；`check_task.py` 断言动作 12、当前 actor 64；ONNX 需重新 smoke。
+2. **F2 头臂控制**：头部按机体系球位计算 yaw/pitch，球丢失保持当前目标；手臂按 `default/protect/exit` 选择关键帧。它们不占 policy action，但头臂关节仍由同一个全 22 维位置目标写入仿真。
+3. **F3/F4 停球环境**：保留球实体、球脚接触、延迟/噪声、u*(t)、reset 来球和球物性随机化；不再把步频作为策略输出。
+4. **F5 奖励**：7 项停球奖励保留，踢球/速度指令奖励清除；奖励权重仍按 mjlab 的每秒口径换算。
+5. **F7 导出**：保留上游 runner，但自定义动作继承 `JointPositionAction` 的类型契约并提供 22 槽 metadata，绕过原先 `joint_pos` 缺失导致的导出崩溃；实际导出文件已通过形状检查。
 
-## ★ 两个必须知道的换算/坑
-
-### 1. 奖励权重是「每秒」口径
-
-`每步贡献 = func() × weight × dt`（dt=0.02）。附件3 的权重是**每步**口径，
-所以本仓库的停球权重全部 ×50：附件3 的 `+10`（成功）⇒ `env_cfgs.py` 里 `+500`，
-每步仍是 `500×0.02 = 10`。**改权重时先看这条**，否则会以为差 50 倍是笔误。
-
-### 2. 惩罚项：函数返回正数、权重写负
-
-`func` 返回正代价（如 `err²`），权重负（−250）。**函数里再写负号就变成奖励误差**
-（第一版踩过：日志里 `Episode_Reward/track_foot_velocity` 是 +3.89）。
-
-## 与立项方案的偏差（都是被框架契约逼出来的，不是偷懒）
-
-| # | 方案 | 实际 | 原因 | 什么时候补 |
-|---|---|---|---|---|
-| 1 | 动作 12 腿关节 + 1 步频 | **22 关节位置** | booster_mjlab 的 ONNX 导出断言 `action_scale`(每动作维) 与 `joint_names`(每关节) 等长（`exporter_utils._remove_passive_joints_from_metadata`），12≠22 直接 raise ⇒ checkpoint 存不下来 | v2：自己写导出元数据（被动关节 `action_scale=0` + `excluded_joint_names`），再做 12+1 精简动作 |
-| 2 | 观测 65 维 | **83 维** | 上游 K1 的 base obs 是 75 维（22 关节），不是 B-Human 的 59 维；`+u*(5) + 球位 3` 后为 83 | 不需要补；部署侧按 `obs_spec` 断言逐段长度即可 |
-| 3 | 步频通道进动作 | 未实现 | 需要自定义 ActionTerm（在 12 关节外追加 1 维标量） | 与偏差 1 一起做 |
-| 4 | `feet_swing` 门控 | 用上游 `air_time` 的门控版 | 上游没有 `feet_swing`，对应项是 `air_time`（+0.1） | 已完成 |
-
-## 纪律
-
-- ❌ 不改 `third_party/` 下任何文件（上游快照，`git diff` 必须为空）
-- ❌ 不把日志/checkpoint 写进 `/tmp`（tmpfs，WSL 重启即失）
-- ✅ 改奖励/观测/动作后先跑 `python scripts/check_task.py`，绿了再训练
-- ✅ 一次只改一个奖励组（附件3 §6 的 7 步顺序），别一把全开
-
-## 迁移到别的机器
+## 改完必跑的三道检查
 
 ```bash
-tar czf k1_trapping.tar.gz -C ~ k1_trapping \
-  --exclude='k1_trapping/.venv' --exclude='k1_trapping/logs'
-# 落地后：bash scripts/setup.sh（会重建 venv、重装两个上游 + 本包）
+python tests/test_contracts.py
+python scripts/check_task.py --num-envs 8 --steps 30
+WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 --env.scene.num-envs 8 --agent.max-iterations 2 --agent.run-name contract_smoke
 ```
+
+当前环境没有安装 `pytest`，所以契约测试提供了可直接执行的 runner；不要把“pytest 未安装”误报成代码失败。
+
+## 重要边界
+
+- `third_party/mjlab` 与 `third_party/booster_mjlab` 不改；本包通过 editable import 和兼容层接入。
+- actor 只放可由本体/视觉估计得到的量；critic 的 90 维特权输入不用于部署。
+- 当前只完成仿真训练链；B-Human `TrappingEngine`/SimRobot/真机尚未改动，必须在仿真契约稳定后单独实施和测试。
+- 新策略不上真机裸跑：吊架、软垫、第二人持急停和分级放行仍是硬门槛。

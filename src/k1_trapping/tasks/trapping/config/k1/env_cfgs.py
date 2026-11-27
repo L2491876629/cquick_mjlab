@@ -29,9 +29,9 @@ from __future__ import annotations
 import math
 
 from booster_mjlab.environment.ball.ball_constants import get_ball_cfg
-from booster_mjlab.robots import K1_ACTION_SCALE
 from booster_mjlab.tasks.velocity.config.k1.env_cfgs import booster_k1_flat_env_cfg
 from booster_mjlab.tasks.velocity.mdp.velocity_command import UniformVelocityCommandCfg
+from k1_trapping.tasks.trapping.mdp.trapping_action import TrappingActionCfg, LEG_JOINTS, ARM_JOINTS, HEAD_JOINTS
 
 import mjlab.envs.mdp as base_mdp
 from mjlab.envs import ManagerBasedRlEnvCfg
@@ -60,7 +60,9 @@ BALL_RADIUS: float = 0.1032
 #: 上游的 K1_ACTION_SCALE 是「正则 → scale」，正则一条都不许落空，所以腿动作必须自己筛。
 _LEG_PATTERNS = ("Hip", "Knee", "Ankle")
 LEG_ACTION_SCALE: dict[str, float] = {
-  k: v for k, v in K1_ACTION_SCALE.items() if any(p in k for p in _LEG_PATTERNS)
+  name: (0.35 if "Knee" in name else 0.1196875 if "Hip_Yaw" in name else
+         0.1915 if "Ankle" in name else 0.2125 if "Hip_Pitch" in name else 0.2375)
+  for name in LEG_JOINTS
 }
 LEG_ACTUATOR_REGEX = r".*_(Hip|Knee|Ankle)_.*"
 
@@ -95,15 +97,15 @@ def make_trapping_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   # 球会引入新的接触对 ⇒ 抬高每 world 的接触上限（超限是静默丢接触，不报错）
   cfg.sim.nconmax = max(cfg.sim.nconmax or 50, 80)
 
-  # ---------------------------------------------------------------- 动作
-  # 方案 §6.6 想要"12 腿关节 + 步频"的精简动作，**v1 先不这么做**，原因不是懒得改：
-  # booster_mjlab 的 ONNX 导出会把 `action_scale`（每动作维）与 `joint_names`（每关节）
-  # 逐项对齐断言（exporter_utils._remove_passive_joints_from_metadata），
-  # 12 ≠ 22 直接 raise ⇒ checkpoint 存不下来，部署链断裂。
-  # 要 12 维就得自己写导出元数据（把被动关节 action_scale 补 0 + excluded_joint_names），
-  # 列为 v2 待办（README §未做）。v1 用 22 维全关节：臂/头由 upper_body_posture 压住。
-  joint_pos = cfg.actions["joint_pos"]
-  joint_pos.scale = K1_ACTION_SCALE
+  # Final deployable contract: 12 leg joint targets only.
+  # The custom term still writes all 22 physical joints every physics substep.
+  cfg.actions = {
+    "joint_pos": TrappingActionCfg(
+      entity_name="robot",
+      leg_scale={name: LEG_ACTION_SCALE[name] for name in LEG_JOINTS},
+      ball_entity_name="ball",
+    )
+  }
 
   # ---------------------------------------------------------------- 命令
   # u_star 是我们的"脚速剖面"；twist 留一个**全零**的，因为上游有 7 项奖励是
@@ -138,44 +140,32 @@ def make_trapping_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     )
   }
 
-  # ---------------------------------------------------------------- 观测
-  actor_terms = dict(cfg.observations["actor"].terms)
-  actor_terms.pop("command", None)  # 没有速度指令了
-  actor_terms["u_star"] = ObservationTermCfg(
-    func=base_mdp.generated_commands, params={"command_name": "u_star"}
-  )
-  # 球：位置噪声小、速度噪声大；延迟 2–6 步（40–120 ms，覆盖真机检测+传输）
-  actor_terms["ball_pos_b"] = ObservationTermCfg(
-    func=trap_obs.ball_pos_b,
-    noise=Unoise(n_min=-0.02, n_max=0.02),
-    delay_min_lag=2,
-    delay_max_lag=6,
-    delay_hold_prob=0.5,
-  )
-  actor_terms["ball_vel_b"] = ObservationTermCfg(
-    func=trap_obs.ball_vel_b,
-    noise=Unoise(n_min=-0.15, n_max=0.15),
-    delay_min_lag=2,
-    delay_max_lag=6,
-    delay_hold_prob=0.5,
-  )
-
+  # Current runtime actor shape is derived from the terms below; the plan leaves
+  # the final deployment observation dimension open until both endpoints are checked.
+  # 3+3+12+12+12+5+3+3+10+1 = 64.
+  leg_cfg = SceneEntityCfg("robot", joint_names=LEG_JOINTS)
+  upper_cfg = SceneEntityCfg("robot", joint_names=(*HEAD_JOINTS, *ARM_JOINTS))
+  actor_terms = {
+    "base_ang_vel": cfg.observations["actor"].terms["base_ang_vel"],
+    "projected_gravity": cfg.observations["actor"].terms["projected_gravity"],
+    "leg_joint_pos": ObservationTermCfg(func=trap_obs.leg_joint_pos, params={"robot_cfg": leg_cfg}),
+    "leg_joint_vel": ObservationTermCfg(func=trap_obs.leg_joint_vel, params={"robot_cfg": leg_cfg}),
+    "actions": ObservationTermCfg(func=base_mdp.last_action),
+    "u_star": ObservationTermCfg(func=base_mdp.generated_commands, params={"command_name": "u_star"}),
+    "ball_pos_b": ObservationTermCfg(func=trap_obs.ball_pos_b, noise=Unoise(n_min=-0.02, n_max=0.02), delay_min_lag=2, delay_max_lag=6, delay_hold_prob=0.5),
+    "ball_vel_b": ObservationTermCfg(func=trap_obs.ball_vel_b, noise=Unoise(n_min=-0.15, n_max=0.15), delay_min_lag=2, delay_max_lag=6, delay_hold_prob=0.5),
+    "upper_joint_pos": ObservationTermCfg(func=trap_obs.upper_joint_pos, params={"robot_cfg": upper_cfg}),
+    "ball_visible": ObservationTermCfg(func=trap_obs.ball_visible),
+  }
   critic_terms = dict(cfg.observations["critic"].terms)
   critic_terms.pop("command", None)
-  critic_terms["u_star"] = ObservationTermCfg(
-    func=base_mdp.generated_commands, params={"command_name": "u_star"}
-  )
+  critic_terms["u_star"] = ObservationTermCfg(func=base_mdp.generated_commands, params={"command_name": "u_star"})
   critic_terms["ball_pos_b"] = ObservationTermCfg(func=trap_obs.ball_pos_b)
   critic_terms["ball_vel_b"] = ObservationTermCfg(func=trap_obs.ball_vel_b)
   critic_terms["ball_speed"] = ObservationTermCfg(func=trap_obs.ball_speed)
-
   cfg.observations = {
-    "actor": ObservationGroupCfg(
-      terms=actor_terms, concatenate_terms=True, enable_corruption=True
-    ),
-    "critic": ObservationGroupCfg(
-      terms=critic_terms, concatenate_terms=True, enable_corruption=False
-    ),
+    "actor": ObservationGroupCfg(terms=actor_terms, concatenate_terms=True, enable_corruption=True),
+    "critic": ObservationGroupCfg(terms=critic_terms, concatenate_terms=True, enable_corruption=False),
   }
 
   # ---------------------------------------------------------------- 奖励
@@ -215,37 +205,37 @@ def make_trapping_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 
   # 3) 停球 7 项（权重 = 附件3 的每步权重 × 50）
   robot_feet = SceneEntityCfg("robot", site_names=_FEET_SITES)
-  rews["track_foot_velocity"] = RewardTermCfg(
+  rews["r_track"] = RewardTermCfg(
     func=trap_rew.track_foot_velocity,
     weight=-5.0 * _PER_SEC,
     params={"command_name": "u_star", "robot_cfg": robot_feet},
   )
-  rews["ball_speed_reduction"] = RewardTermCfg(
+  rews["r_decel"] = RewardTermCfg(
     func=trap_rew.ball_speed_reduction,
     weight=+5.0 * _PER_SEC,
     params={"command_name": "u_star"},
   )
-  rews["stay_with_ball"] = RewardTermCfg(
+  rews["r_align"] = RewardTermCfg(
     func=trap_rew.stay_with_ball,
     weight=-3.0 * _PER_SEC,
     params={"command_name": "u_star", "max_dist": 0.12},
   )
-  rews["side_contact"] = RewardTermCfg(
+  rews["r_contact"] = RewardTermCfg(
     func=trap_rew.side_contact,
     weight=+2.0 * _PER_SEC,
     params={"command_name": "u_star"},
   )
-  rews["settle_progress"] = RewardTermCfg(
+  rews["r_settle"] = RewardTermCfg(
     func=trap_rew.settle_progress,
     weight=+3.0 * _PER_SEC,
     params={"command_name": "u_star"},
   )
-  rews["reverse_out"] = RewardTermCfg(
+  rews["r_rebound"] = RewardTermCfg(
     func=trap_rew.reverse_out,
     weight=-10.0 * _PER_SEC,
     params={"command_name": "u_star"},
   )
-  rews["trapping_success"] = RewardTermCfg(
+  rews["r_success"] = RewardTermCfg(
     func=trap_rew.trapping_success,
     weight=+10.0 * _PER_SEC,
     params={"command_name": "u_star"},
@@ -327,13 +317,13 @@ def _assert_reward_budget(cfg: ManagerBasedRlEnvCfg) -> None:
       f"奖励表里还有 '{name}'：停球任务下它会把策略教成踢球/追球（附件3 §3）"
     )
   need = (
-    "track_foot_velocity",
-    "ball_speed_reduction",
-    "stay_with_ball",
-    "side_contact",
-    "settle_progress",
-    "reverse_out",
-    "trapping_success",
+    "r_track",
+    "r_align",
+    "r_contact",
+    "r_decel",
+    "r_settle",
+    "r_rebound",
+    "r_success",
   )
   for name in need:
     assert name in cfg.rewards, f"缺停球奖励项 '{name}'"

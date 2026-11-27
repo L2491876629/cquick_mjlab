@@ -51,13 +51,13 @@ def main() -> int:
   for banned in ("track_linear_velocity", "track_angular_velocity"):
     assert banned not in cfg.rewards, f"速度跟踪项 {banned} 应该已经去掉"
   need = (
-    "track_foot_velocity",
-    "ball_speed_reduction",
-    "stay_with_ball",
-    "side_contact",
-    "settle_progress",
-    "reverse_out",
-    "trapping_success",
+    "r_track",
+    "r_align",
+    "r_contact",
+    "r_decel",
+    "r_settle",
+    "r_rebound",
+    "r_success",
   )
   for name in need:
     assert name in cfg.rewards, f"缺 {name}"
@@ -75,8 +75,9 @@ def main() -> int:
   print(f"\n=== 观测维数 ===\n  actor {actor_dim}  critic {critic_dim}")
   print(f"  actor terms: {env.observation_manager.active_terms['actor']}")
   print(f"  动作维数: {env.action_manager.total_action_dim}")
-
-  # ---- 4. 跑 30 步零动作 ----
+  assert env.action_manager.total_action_dim == 12, "部署动作契约必须是 12 个双腿关节目标角"
+  assert actor_dim == 64, f"当前实现 actor obs 应为 64 维；最终方案维度仍待锁定，实际 {actor_dim}"
+  assert critic_dim == 89, f"当前实现 critic obs 应为 89 维，实际 {critic_dim}"
   term = env.command_manager.get_term("u_star")
   ball = env.scene["ball"]
   print(f"\n=== 机制探针（零动作 {args.steps} 步）===")
