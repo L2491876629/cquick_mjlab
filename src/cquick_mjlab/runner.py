@@ -19,6 +19,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+# 先 import mjlab：它会在 import 时扫描 `mjlab.tasks` entry point 并导入各任务包。
+# 如果不先让它扫完，直接 import booster_mjlab.rl.runner 会与 booster_mjlab 自己的
+# 半初始化（rl.config）撞车，报 "partially initialized module"。
+import mjlab  # noqa: F401
+
 from booster_mjlab.rl.runner import BoosterOnPolicyRunner
 
 

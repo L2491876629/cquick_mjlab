@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Protocol
 
+import numpy as np
 import torch
 
 from .metrics import EpisodeResult, summarize
@@ -109,8 +110,6 @@ def rollout(
   while len(results) < episodes:
     obs_np = obs["actor"].cpu().numpy()
     actions = policy.act(obs_np)
-    import numpy as np
-
     act = torch.as_tensor(np.asarray(actions, dtype=np.float32), device=device).reshape(num_envs, -1)
     sat = float((act.abs() > 1.0).float().mean())
 
@@ -174,8 +173,9 @@ def rollout(
         ))
         done_ids.append(i)
         if verbose and len(results) % 10 == 0:
-          print(f"  episode {len(results)}: {cause}, {a['steps']} 步, "
-                f"残余球速 {results[-1].ball_speed_final if hasattr(results[-1], 'ball_speed_final') else math.nan}")
+          ep = results[-1]
+          print(f"  episode {ep.index}: {ep.termination}, {ep.steps} 步, "
+                f"终止球速 {ep.ball_speed_final:.3f} m/s")
         acc[i] = dict(steps=0, reward=0.0, speed_min=math.inf, dist_min=math.inf,
                       contact=0, window=0, err_sum=0.0, err_n=0, sat_sum=0.0, sat_n=0)
       if a["steps"] >= hard_max and i not in done_ids:
