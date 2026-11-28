@@ -1,6 +1,6 @@
 r"""YAML 覆盖层：把任务级训练参数表叠到「任务默认配置」实例上，命令行仍可再覆盖。
 
-## 参数表是**任务级**的：`<repo>/config/<任务名>/train_config.yaml`
+## 参数表是**任务级**的：`<repo>/configs/<任务名>/train_config.yaml`（复数 configs，与包内 `config/` 区分）
 
 库里可以有很多任务，每个任务一套训练参数，所以表按任务分目录：
 
@@ -259,8 +259,8 @@ def format_changes(changes: list[Change]) -> str:
 
 
 # ------------------------------------------------- 训练参数表（任务级，每个任务一张）
-TABLE_DIR = "config"
-"""仓库根的 `config/`：里面一个任务一个子目录。"""
+TABLE_DIR = "configs"
+"""仓库根的 `configs/`（复数）：里面一个任务一个子目录。包内另有代码目录 `src/cquick_mjlab/config/`，别混。"""
 
 TABLE_NAME = "train_config.yaml"
 """每个任务子目录下的这一份，就是这个任务的训练参数唯一来源。"""
@@ -276,7 +276,7 @@ LAST_APPLIED: dict[str, Any] | None = None
 
 
 def table_path(name: str = DEFAULT_TASK_CONFIG, root: str | Path | None = None) -> Path:
-  """`<repo>/config/<name>/train_config.yaml`（本文件在 ``<repo>/src/cquick_mjlab/``）。
+  """`<repo>/configs/<name>/train_config.yaml`（本文件在 ``<repo>/src/cquick_mjlab/``）。
 
   表**随仓库走**：`pip install -e .` 时这个路径就是仓库里的真文件。
   若把本包装成 wheel 装进 site-packages，按仓库相对路径就找不到表了——
@@ -356,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
 
   ap = argparse.ArgumentParser(description="查看训练参数表的效果（不训练）")
   ap.add_argument("--name", default=DEFAULT_TASK_CONFIG, help="任务配置名，默认 k1_trapping")
-  ap.add_argument("--table", default=None, help="直接指定文件（默认 config/<name>/train_config.yaml）")
+  ap.add_argument("--table", default=None, help="直接指定文件（默认 configs/<name>/train_config.yaml）")
   args = ap.parse_args(argv)
 
   import mjlab.tasks  # noqa: F401  触发任务注册

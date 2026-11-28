@@ -28,7 +28,7 @@ WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 \
     --env.scene.num-envs 256 --agent.max-iterations 1000 --agent.run-name stage0
 ```
 
-> **训练参数改哪里**：`config/k1_trapping/train_config.yaml`（任务级：奖励权重、PPO、环境规模、球况）。
+> **训练参数改哪里**：`configs/k1_trapping/train_config.yaml`（任务级：奖励权重、PPO、环境规模、球况）。
 > 先看它相对代码默认改了什么：`python -m cquick_mjlab.config_override`；阶段取值表见 §11。
 
 > `third_party/`（mjlab、booster_mjlab，约 232 MB）**不在 git 里**，由 `setup.sh` 按固定 SHA 拉取。
@@ -40,7 +40,7 @@ WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 \
 
 ```text
 cquick_mjlab/
-├── config/                                ★ 训练参数表（数据，按任务分目录）
+├── configs/                               ★ 训练参数表（数据，按任务分目录；复数，区别于包内 config/）
 │   └── k1_trapping/train_config.yaml      该任务的唯一参数来源（奖励权重 + PPO + 环境规模）
 ├── src/cquick_mjlab/                      库代码
 │   ├── config_override.py                 ★ 参数表加载器（命令行 > 表 > 代码默认）
@@ -74,8 +74,8 @@ cquick_mjlab/
 └── weights/                                      选定的权重与 metadata（手动归档）
 ```
 
-规则：**两个 `config` 不是一回事**——仓库根的 `config/<任务名>/` 放参数表（数据），
-`src/cquick_mjlab/config/` 放跨任务标定代码。`tasks/<task>/config/<robot>/` 是「任务 × 机型」的落点；以后有 T1 等机型就加
+规则：**三个 `config*` 各管一摊**——仓库根 `configs/<任务名>/` 放参数表（**数据**）、
+`src/cquick_mjlab/config/` 放跨任务标定**代码**、`tasks/<task>/config/<robot>/` 是「任务 × 机型」落点；以后有 T1 等机型就加
 `trapping/config/t1/`，同一个任务的 `mdp/` 共用。**机器人的关节名与动作 scale 现在放在
 `trapping/contract.py`**（只有一个任务时不做空分层）；出现第二个任务要复用时，整体搬到
 `src/cquick_mjlab/robots/k1/`——触发条件写在那个文件的文档字符串里。
@@ -91,7 +91,7 @@ logs/rsl_rl/k1_trapping/2026-11-28_04-07-08_stage0/
 ├── params/
 │   ├── summary.json                  ★ 本次训练生效的参数快照（见下）
 │   ├── metadata.json                 部署契约（12 动作 / 64 观测 / 顺序 / scale）
-│   ├── train_config.yaml             本轮参数表原文（= config/k1_trapping/train_config.yaml）
+│   ├── train_config.yaml             本轮参数表原文（= configs/k1_trapping/train_config.yaml）
 │   ├── env.yaml                      框架全量环境配置（几千行，兜底用）
 │   └── agent.yaml                    框架全量训练配置
 ├── git/{cquick_mjlab,mjlab}.diff     当时的代码改动
@@ -222,8 +222,8 @@ python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 20 项奖励的
 ## 11. 改训练参数：任务级 `train_config.yaml`
 
 最常动的两类参数——**20 项奖励权重** 与 **PPO / 迭代 / 环境规模**——全在
-`config/k1_trapping/train_config.yaml` 里，**不用改代码**。
-参数按**任务**分目录（库里以后有别的任务就再加 `config/<任务名>/`），不是库级参数：
+`configs/k1_trapping/train_config.yaml` 里，**不用改代码**。
+参数按**任务**分目录（库里以后有别的任务就再加 `configs/<任务名>/`），不是库级参数：
 
 ```yaml
 _stage: S0 静球站定          # 只作备注
@@ -254,7 +254,7 @@ agent:
   `tests/test_training_config.py::test_table_lists_every_reward` 是硬闸——代码加奖励没同步表就红。
 - **可追溯**：每轮 run 目录自带 `params/train_config.yaml`（表原文）与
   `params/summary.json → extra.override`（逐项 `旧值 → 新值`、`same_as_default`）。
-- **新增任务**：加 `config/<任务名>/train_config.yaml`，在该任务的 `config/<robot>/__init__.py` 里
+- **新增任务**：加 `configs/<任务名>/train_config.yaml`，在该任务的 `config/<robot>/__init__.py` 里
   `apply_training_table(..., name="<任务名>")`，一行接通。
 - **前提**：表按仓库相对路径找（`Path(__file__).parents[2]`），所以用仓库里的
   `pip install -e .`；装成 wheel 进 site-packages 时会**静默退回代码默认**（训练照跑，参数不是表里的）。

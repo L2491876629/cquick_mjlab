@@ -10,7 +10,7 @@
 
 ## 训练参数表（本任务的唯一参数来源）
 
-    <repo>/config/k1_trapping/train_config.yaml
+    <repo>/configs/k1_trapping/train_config.yaml
 
 在**注册时**（本文件末尾）自动叠到下面这三个配置实例上，所以原生 `train` 直接生效：
 命令行 > 表 > 代码默认。查看本表相对代码默认改了什么：`python -m cquick_mjlab.config_override`。
@@ -54,7 +54,7 @@ def make_trapping_runner(env, train_cfg, log_dir: str | None = None, device: str
 
 
 # ------------------------------------------------------------ 训练参数表叠加
-# 训练参数的**唯一来源**：config/k1_trapping/train_config.yaml（任务级，不是库级）。
+# 训练参数的**唯一来源**：configs/k1_trapping/train_config.yaml（任务级，不是库级）。
 # 在这里叠上去 ⇒ 原生 `train Mjlab-Trapping-Flat-Booster-K1 …` 直接生效，不需要别的入口；
 # 命令行仍可覆盖，因为 mjlab 把 `TrainConfig.from_task()` 返回的这三个实例当作 tyro 的默认值。
 CONFIG_NAME = "k1_trapping"
@@ -70,7 +70,7 @@ if _TABLE_CHANGES:
   _desc = config_override.describe(_ENV_CFG, _RL_CFG)
   _real = sum(1 for c in _TABLE_CHANGES if not c.is_noop)
   print(  # 走 stderr：别污染 `check_task.py` / `deploy` 这类读 stdout 的输出
-    f"[cquick] 训练参数表 config/{CONFIG_NAME}/{config_override.TABLE_NAME}"
+    f"[cquick] 训练参数表 configs/{CONFIG_NAME}/{config_override.TABLE_NAME}"
     f"（{_info.get('stage') or '未写 _stage'}）→ 覆盖 {_real} 项"
     f" | {_desc['奖励项']} | num_envs={_desc['num_envs']}"
     f" | episode={_desc['episode_length_s']}s | iters={_desc['max_iterations']}",

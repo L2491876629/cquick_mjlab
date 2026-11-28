@@ -1,7 +1,7 @@
 """训练参数表（`train_config.yaml`）的纯 CPU 测试。
 
 覆盖：
-1. 表存在且位置正确（`config/k1_trapping/train_config.yaml`，任务级）；
+1. 表存在且位置正确（`configs/k1_trapping/train_config.yaml`，任务级）；
 2. 表能被任务注册加载（`train` 直接生效，无需额外入口）；
 3. 值真的落进配置（episode / num_envs / 奖励权重）；
 4. 表**列全 20 项奖励**——代码加了新奖励而表里没写，这里会红；
@@ -41,11 +41,11 @@ def _apply(path: str | Path | None = None):
 
 
 def test_table_lives_under_task_dir() -> None:
-  """参数表是**任务级**的：config/<任务名>/train_config.yaml，不在仓库根。"""
+  """参数表是**任务级**的：configs/<任务名>/train_config.yaml，不在仓库根。"""
   from cquick_mjlab import config_override
 
   path = config_override.table_path()
-  assert path == ROOT / "config" / "k1_trapping" / "train_config.yaml", path
+  assert path == ROOT / "configs" / "k1_trapping" / "train_config.yaml", path
   assert path.exists(), "训练参数表不存在"
 
 

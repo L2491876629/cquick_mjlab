@@ -17,11 +17,11 @@
 
 ## 训练参数表（注意别和包内 config/ 混淆）
 
-    <repo>/config/<任务名>/train_config.yaml      ← **数据**：该任务的训练参数唯一来源
+    <repo>/configs/<任务名>/train_config.yaml     ← **数据**：该任务的训练参数唯一来源
     <repo>/src/cquick_mjlab/config/               ← **代码**：跨任务共享标定
 
 每个任务一张表，在任务注册时自动叠加（`train` 直接读，无需额外入口）。
-停球这张是 `config/k1_trapping/train_config.yaml`；查看改动用
+停球这张是 `configs/k1_trapping/train_config.yaml`；查看改动用
 `python -m cquick_mjlab.config_override`。
 
 ## 三条命令

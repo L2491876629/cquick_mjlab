@@ -351,7 +351,7 @@ def _attach_override(params_dir: Path, extra: dict | None) -> dict:
   """把「这轮用了哪份训练参数表、改了哪些项」并进 extra，并把表原文拷进 `params/`。
 
   来源是 `cquick_mjlab.config_override.LAST_APPLIED`——任务注册时加载
-  `<repo>/config/<任务名>/train_config.yaml` 留下的记录（同进程可见）。
+  `<repo>/configs/<任务名>/train_config.yaml` 留下的记录（同进程可见）。
   run 目录里留一份**同名**副本 `params/train_config.yaml`。
   """
   merged = dict(extra or {})
