@@ -1,0 +1,83 @@
+# =============================================================================
+#  训练参数表 —— 训练参数的【唯一来源】。改这里，不改代码。
+#
+#  优先级：命令行  >  本表  >  代码默认（env_cfgs.py / rl_cfg.py）
+#  生效：任务注册时自动加载，`train Mjlab-Trapping-Flat-Booster-K1 …` 直接读它
+#  换课程：把 D:\K1机器人项目\K1停球策略训练\训练侧\07-训练参数表-五阶段.md
+#          里对应阶段的值抄到这里（或临时用命令行覆盖单个值）
+#
+#  写完自查（打印本表相对代码默认改了哪些项，不训练）：
+#      python -m cquick_mjlab.config_override
+#
+#  写错键会直接报错并列出可选项；`func` 不许在这里设；0.0 = 关掉该项。
+# =============================================================================
+
+_stage: S0 静球站定
+_note: 球静止在脚前 0.6–1.2 m；只开 5 项奖励；episode 3 s。判据=10 局全跑满且 illegal_contact 率 < 5%
+
+# ----------------------------------------------------------------- 环境 / 任务
+env:
+  episode_length_s: 3.0
+
+  scene:
+    num_envs: 256
+
+  # 来球条件：这是"课程"真正变难的地方。
+  # ★ 静球机制 = speed_stages 关掉 + speed_range 全 0（此前只能用代码改，现在在这里改）
+  events:
+    reset_ball:
+      params:
+        speed_stages: null
+        speed_range: [0.0, 0.0]
+        distance_range: [0.6, 1.2]
+
+  # 20 项奖励权重（每秒口径：每步 = 权重 × 0.02）。
+  # 0.0 = 这一阶段关掉它，但保留接线，随时可开。
+  rewards:
+    # ---- 开着的 5 项 ----
+    r_terminal: -500.0            # 摔倒终止一次性 −10（与成功 +10 对称）
+    r_align: -150.0               # 球离脚超过 0.12 m 的超出量
+    upright: 1.0
+    dof_pos_limits: -1.0
+    self_collisions: -1.0
+    # ---- 关掉的 15 项 ----
+    r_track: 0.0
+    r_decel: 0.0
+    r_contact: 0.0
+    r_settle: 0.0
+    r_rebound: 0.0
+    r_success: 0.0
+    air_time: 0.0
+    foot_clearance: 0.0
+    foot_swing_height: 0.0
+    foot_slip: 0.0
+    soft_landing: 0.0
+    action_rate_l2: 0.0
+    body_ang_vel: 0.0
+    angular_momentum: 0.0
+    upper_body_posture: 0.0
+
+# ------------------------------------------------------------- 训练（PPO）
+agent:
+  max_iterations: 400
+  num_steps_per_env: 24
+  save_interval: 50
+  seed: 42
+
+  algorithm:
+    learning_rate: 1.0e-3
+    schedule: adaptive            # adaptive | fixed
+    desired_kl: 0.01
+    gamma: 0.99
+    lam: 0.95
+    clip_param: 0.2
+    entropy_coef: 0.01
+    num_learning_epochs: 5
+    num_mini_batches: 4
+    max_grad_norm: 1.0
+    value_loss_coef: 1.0
+    use_clipped_value_loss: true
+
+# 不要改的两项（改了会断掉已有 checkpoint 与部署侧对齐）：
+#   agent.experiment_name = k1_trapping     （日志目录 logs/rsl_rl/k1_trapping/）
+#   contract = k1-trapping-v2               （见 deployment_contract.py）

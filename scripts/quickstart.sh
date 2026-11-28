@@ -16,14 +16,14 @@ say() { printf '\n=== %s ===\n' "$1"; }
 fail() { printf '[X] %s\n' "$1"; FAILED=1; }
 ok()   { printf '[OK] %s\n' "$1"; }
 
-say "1/6 虚拟环境"
+say "1/7 虚拟环境"
 if [ ! -x "$PY" ]; then
   fail "没有 .venv。先跑： bash scripts/setup.sh"
   exit 1
 fi
 ok "$("$PY" -V 2>&1) @ .venv"
 
-say "2/6 GPU 可见性（warp 需要 /usr/lib/wsl/lib）"
+say "2/7 GPU 可见性（warp 需要 /usr/lib/wsl/lib）"
 export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 "$PY" - <<'PY' || FAILED=1
 import torch
@@ -34,7 +34,7 @@ print(f"gpu: {torch.cuda.get_device_name(0)}")
 PY
 [ $FAILED -eq 0 ] && ok "GPU 可用"
 
-say "3/6 上游两个包（editable，不许改）"
+say "3/7 上游两个包（editable，不许改）"
 for pkg in mjlab booster_mjlab; do
   "$PY" -c "import $pkg, sys; print('  $pkg', getattr($pkg,'__version__','?'))" || fail "$pkg 导入失败"
 done
@@ -46,11 +46,12 @@ if [ -d "$W/third_party/mjlab/.git" ]; then
   fi
 fi
 
-say "4/6 契约测试（纯 CPU）"
+say "4/7 契约测试（纯 CPU）"
 "$PY" tests/test_contracts.py > /tmp/cq_contracts.log 2>&1 && ok "$(grep -c '^PASS' /tmp/cq_contracts.log) 项通过" || { fail "契约测试失败"; tail -20 /tmp/cq_contracts.log; }
 "$PY" tests/test_registry.py > /tmp/cq_registry.log 2>&1 && ok "$(grep -c '^PASS' /tmp/cq_registry.log) 项通过" || { fail "注册表测试失败"; tail -20 /tmp/cq_registry.log; }
+"$PY" tests/test_training_config.py > /tmp/cq_traincfg.log 2>&1 && ok "$(grep -c '^PASS' /tmp/cq_traincfg.log) 项通过（训练参数表）" || { fail "训练参数表测试失败"; tail -20 /tmp/cq_traincfg.log; }
 
-say "5/6 任务注册"
+say "5/7 任务注册"
 "$PY" - <<'PY' || FAILED=1
 import mjlab.tasks
 from mjlab.tasks.registry import list_tasks
@@ -59,10 +60,25 @@ print(f"  本库任务: {tasks}")
 assert tasks, "[X] 本库任务没注册（跑 pip install -e . 了吗？）"
 PY
 
+say "6/7 训练参数表（train_config.yaml）"
+"$PY" - <<'PY' || FAILED=1
+import sys
+sys.path.insert(0, "src")
+
+import mjlab.tasks  # noqa: F401  注册任务时会自动加载参数表
+
+from cquick_mjlab import config_override
+
+info = config_override.LAST_APPLIED
+assert info, "[X] train_config.yaml 没被加载（文件缺失或解析失败）"
+print(f"   阶段：{info.get('stage')}｜实际覆盖 {len(info['changes'])} 项"
+      f"｜与代码默认相同 {info['same_as_default']} 项")
+PY
+
 if [ "${1:-}" != "--gpu" ]; then
-  say "6/6 跳过 GPU 冒烟（加 --gpu 打开）"
+  say "7/7 跳过 GPU 冒烟（加 --gpu 打开）"
 else
-  say "6/6 GPU 冒烟：8 envs × 4 步"
+  say "7/7 GPU 冒烟：8 envs × 4 步"
   "$PY" scripts/check_task.py --num-envs 8 --steps 4 > /tmp/cq_task.log 2>&1 \
     && ok "$(grep -E 'actor ' /tmp/cq_task.log | tail -1)" \
     || { fail "任务冒烟失败"; tail -30 /tmp/cq_task.log; }
@@ -71,7 +87,8 @@ fi
 printf '\n'
 if [ $FAILED -eq 0 ]; then
   echo "ALL GREEN — 可以开训："
-  echo "  WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 --env.scene.num-envs 256 --agent.max-iterations 1000 --agent.run-name stage0"
+  echo "  WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 --agent.run-name stage0"
+  echo "  （参数全部来自 train_config.yaml；先 python -m cquick_mjlab.config_override 看效果）"
 else
   echo "有检查没通过，先修上面的 [X]，别急着训练。"
   exit 1

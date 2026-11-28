@@ -28,6 +28,9 @@ WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 \
     --env.scene.num-envs 256 --agent.max-iterations 1000 --agent.run-name stage0
 ```
 
+> **训练参数改哪里**：仓库根 `train_config.yaml`（奖励权重、PPO、环境规模、球况）。
+> 先看它相对代码默认改了什么：`python -m cquick_mjlab.config_override`；阶段取值表见 §11。
+
 > `third_party/`（mjlab、booster_mjlab，约 232 MB）**不在 git 里**，由 `setup.sh` 按固定 SHA 拉取。
 > 克隆下来直接 `train` 会 `ImportError`——必须先跑第 1 步。
 
@@ -62,6 +65,8 @@ cquick_mjlab/
 │   └── __main__.py                CLI：rollout / report
 ├── runinfo.py                     训练参数快照
 ├── runner.py                      库级 PPO runner（快照 + ONNX 标注，失败不影响训练）
+├── config_override.py             ★ 训练参数表加载器（命令行 > 表 > 代码默认）
+├── train_config.yaml              ★ 训练参数表的唯一实例（奖励权重 + PPO + 环境规模）
 ├── scripts/{setup.sh, quickstart.sh, env.sh, check_task.py}
 ├── tests/{test_contracts.py, test_registry.py}   纯 CPU，不建仿真
 ├── third_party/{mjlab, booster_mjlab}            只读，`git diff` 必须为空
@@ -172,6 +177,7 @@ python -m cquick_mjlab.eval report --json eval.json     # 只看结果
 bash scripts/quickstart.sh --gpu         # 环境 + 契约 + 注册 + GPU 冒烟，一条搞定
 python tests/test_contracts.py           # 7 项：头臂控制、感知延迟、状态机、metadata
 python tests/test_registry.py            # 10 项：注册表、动作/观测契约、scale 单一来源、ONNX 工具、奖励清单
+python tests/test_training_config.py     # 8 项：训练参数表（加载/静球机制/命令行覆盖/报错）
 python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 20 项奖励的完整表（权重/归属/判据）
 ```
 
@@ -208,3 +214,37 @@ python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 20 项奖励的
 - 头/臂控制器是 B-Human 语义的仿真等价件，不是平台事实；改成 22 维动作输出时可整块摘掉。
 - 球物性标定 `config/ball_calib.py` 仍是 TODO（`is_ready() == False`）。
 - 新策略不上真机裸跑：吊架、软垫、第二人持急停、分级放行仍是硬门槛。
+
+---
+
+## 11. 改训练参数：只有一份 `train_config.yaml`
+
+最常动的两类参数——**20 项奖励权重** 与 **PPO / 迭代 / 环境规模**——全在仓库根的
+`train_config.yaml` 里，**不用改代码**：
+
+```yaml
+_stage: S0 静球站定          # 只作备注
+env:
+  episode_length_s: 3.0
+  scene: {num_envs: 256}
+  events:
+    reset_ball:
+      params:
+        speed_stages: null        # 关掉自动速度课程
+        speed_range: [0.0, 0.0]   # 球不动（静球机制）
+  rewards:
+    r_success: 0.0                # 20 项逐项写；0.0 = 关掉该项
+    r_terminal: -500.0
+agent:
+  max_iterations: 400
+  algorithm: {learning_rate: 1.0e-3}
+```
+
+- **优先级**：命令行 > 表 > 代码默认（`env_cfgs.py` / `rl_cfg.py`）。
+  表在**任务注册时**自动加载，所以原生 `train Mjlab-Trapping-Flat-Booster-K1 …` 直接生效，
+  **没有额外入口、没有多份阶段文件**。
+- **换课程**：把 D 盘 `K1停球策略训练/训练侧/07-训练参数表-五阶段.md` 里对应阶段的值抄进这张表。
+- **自查**：`python -m cquick_mjlab.config_override` 打印本表相对代码默认改了哪些项 + 非零奖励项数。
+- **报错不静默**：未知键 / 试图设 `func` / 顶层多出别的段 → 直接报错并列出可选项。
+- **可追溯**：每轮 run 目录自带 `params/training_config.yaml`（表原文）与
+  `params/summary.json → extra.override`（逐项 `旧值 → 新值`）。

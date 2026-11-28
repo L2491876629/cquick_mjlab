@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from mjlab.tasks.registry import register_mjlab_task
 
+from cquick_mjlab import config_override
 from cquick_mjlab.tasks.trapping.deployment_contract import METADATA
 
 from .env_cfgs import make_trapping_env_cfg
@@ -41,11 +42,31 @@ def make_trapping_runner(env, train_cfg, log_dir: str | None = None, device: str
   return TrappingRunner(env, train_cfg, log_dir, device, **_kw)
 
 
+# ------------------------------------------------------------ 训练参数表叠加
+# 训练参数的**唯一来源**：<repo>/train_config.yaml（奖励权重 + PPO + 环境规模）。
+# 在这里叠上去 ⇒ 原生 `train Mjlab-Trapping-Flat-Booster-K1 …` 直接生效，不需要别的入口；
+# 命令行仍可覆盖，因为 mjlab 把 `TrainConfig.from_task()` 返回的这三个实例当作 tyro 的默认值。
+_ENV_CFG = make_trapping_env_cfg()
+_PLAY_CFG = make_trapping_env_cfg(play=True)
+_RL_CFG = trapping_ppo_runner_cfg()
+
+_TABLE_CHANGES = config_override.apply_training_table(_ENV_CFG, _RL_CFG, _PLAY_CFG)
+if _TABLE_CHANGES:
+  _info = config_override.LAST_APPLIED or {}
+  _desc = config_override.describe(_ENV_CFG, _RL_CFG)
+  _real = sum(1 for c in _TABLE_CHANGES if not c.is_noop)
+  print(
+    f"[cquick] 训练参数表 {config_override.TABLE_NAME}"
+    f"（{_info.get('stage') or '未写 _stage'}）→ 覆盖 {_real} 项"
+    f" | {_desc['奖励项']} | num_envs={_desc['num_envs']}"
+    f" | episode={_desc['episode_length_s']}s | iters={_desc['max_iterations']}"
+  )
+
 register_mjlab_task(
   task_id=TASK_ID,
-  env_cfg=make_trapping_env_cfg(),
-  play_env_cfg=make_trapping_env_cfg(play=True),
-  rl_cfg=trapping_ppo_runner_cfg(),
+  env_cfg=_ENV_CFG,
+  play_env_cfg=_PLAY_CFG,
+  rl_cfg=_RL_CFG,
   runner_cls=make_trapping_runner,
 )
 

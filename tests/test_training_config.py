@@ -1,0 +1,142 @@
+"""训练参数表（`train_config.yaml`）的纯 CPU 测试。
+
+覆盖五件事：
+1. 表能被任务注册加载（`train` 直接生效，无需额外入口）；
+2. 值真的落进配置（episode / num_envs / 奖励权重）；
+3. 静球机制（`speed_stages: null` + `speed_range: [0,0]`）没被破坏；
+4. 优先级仍是 命令行 > 表 > 代码默认；
+5. 写错键 / 设 func / 乱加顶层段会**报错**，不静默忽略。
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+TASK = "Mjlab-Trapping-Flat-Booster-K1"
+
+
+def _fresh():
+  """不经过任务注册，直接造三份干净配置（= 代码默认值）。"""
+  import mjlab.tasks  # noqa: F401
+  from cquick_mjlab.tasks.trapping.config.k1.env_cfgs import make_trapping_env_cfg
+  from cquick_mjlab.tasks.trapping.config.k1.rl_cfg import trapping_ppo_runner_cfg
+
+  return make_trapping_env_cfg(), make_trapping_env_cfg(play=True), trapping_ppo_runner_cfg()
+
+
+def _apply(path: str | Path | None = None):
+  from cquick_mjlab import config_override
+
+  env, play, rl = _fresh()
+  changes = config_override.apply_training_table(env, rl, play, path=path)
+  return env, rl, changes
+
+
+def test_table_is_loaded_at_registration() -> None:
+  from mjlab.tasks.registry import load_env_cfg
+
+  cfg = load_env_cfg(TASK)  # 注册时已叠过参数表
+  assert cfg.episode_length_s == 3.0, "参数表的 episode_length_s 没生效"
+  assert cfg.scene.num_envs == 256, "参数表的 num_envs 没生效"
+
+
+def test_values_reach_the_cfg() -> None:
+  env, rl, changes = _apply()
+  assert changes, "参数表没有产生任何改动"
+  active = {k for k, t in env.rewards.items() if abs(t.weight) > 1e-12}
+  assert active == {
+    "r_terminal",
+    "r_align",
+    "upright",
+    "dof_pos_limits",
+    "self_collisions",
+  }, f"S0 应该只开 5 项，实际 {sorted(active)}"
+  assert rl.max_iterations == 400
+  assert rl.seed == 42
+
+
+def test_static_ball_mechanism_survives() -> None:
+  env, _, _ = _apply()
+  params = env.events["reset_ball"].params
+  assert params["speed_stages"] is None, "S0 必须关掉自动速度课程"
+  assert tuple(params["speed_range"]) == (0.0, 0.0), "S0 的球必须静止"
+  assert tuple(params["distance_range"]) == (0.6, 1.2)
+
+
+def test_cli_overrides_table() -> None:
+  """命令行 > 表：同一次解析里，命令行给的赢，没给的沿用表。"""
+  import mjlab
+  import tyro
+  from mjlab.scripts.train import TrainConfig
+
+  base = TrainConfig.from_task(TASK)  # 已叠过参数表（num_envs=256, max_iterations=400）
+  assert base.env.scene.num_envs == 256
+
+  parsed = tyro.cli(
+    TrainConfig,
+    args=["--agent.max-iterations", "2", "--env.scene.num-envs", "4"],
+    default=base,
+    config=mjlab.TYRO_FLAGS,
+  )
+  assert parsed.agent.max_iterations == 2, "命令行没覆盖掉参数表"
+  assert parsed.env.scene.num_envs == 4, "命令行没覆盖掉参数表"
+  assert parsed.env.episode_length_s == 3.0, "参数表的值被丢了"
+
+
+def test_no_table_is_skipped(tmp_path=None) -> None:
+  """表不存在时不许崩（新 clone、或临时改名时还能跑 list-envs）。"""
+  missing = ROOT / "train_config.DOES_NOT_EXIST.yaml"
+  env, _, changes = _apply(missing)
+  assert changes == []
+  assert env.episode_length_s != 3.0  # 回到代码默认 4.0
+
+
+def test_unknown_key_is_rejected() -> None:
+  from cquick_mjlab import config_override
+
+  env, _, _ = _fresh()
+  try:
+    config_override.apply_overrides(env, {"rewards": {"r_not_exist": 1.0}})
+  except KeyError as exc:
+    assert "r_not_exist" in str(exc)
+  else:
+    raise AssertionError("未知奖励项必须报错")
+
+
+def test_func_cannot_be_set() -> None:
+  from cquick_mjlab import config_override
+
+  env, _, _ = _fresh()
+  try:
+    config_override.apply_overrides(env, {"rewards": {"r_track": {"func": "x"}}})
+  except ValueError as exc:
+    assert "func" in str(exc)
+  else:
+    raise AssertionError("表里设 func 必须报错")
+
+
+def test_unknown_top_level_section_is_rejected() -> None:
+  from cquick_mjlab import config_override
+
+  # 临时造一份只有坏顶层段的表
+  bad = ROOT / "train_config.BAD_TOPLEVEL.yaml"
+  bad.write_text("video: true\n", encoding="utf-8")
+  try:
+    _apply(bad)
+  except KeyError as exc:
+    assert "env" in str(exc) and "agent" in str(exc)
+  else:
+    raise AssertionError("顶层只认 env / agent，别的不许静默忽略")
+  finally:
+    bad.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+  for name, fn in sorted(globals().items()):
+    if name.startswith("test_"):
+      fn()
+      print(f"PASS {name}")

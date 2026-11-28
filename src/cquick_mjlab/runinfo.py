@@ -347,6 +347,36 @@ def collect_run_params(
   }
 
 
+def _attach_override(params_dir: Path, extra: dict | None) -> dict:
+  """把「这轮用了哪份训练参数表、改了哪些项」并进 extra，并把表原文拷进 `params/`。
+
+  来源是 `cquick_mjlab.config_override.LAST_APPLIED`——任务注册时加载
+  `<repo>/train_config.yaml` 留下的记录（同进程可见）。
+  """
+  merged = dict(extra or {})
+  try:
+    from cquick_mjlab import config_override
+  except Exception:  # noqa: BLE001  参数表模块缺了也不该拖垮训练
+    return merged
+
+  info = config_override.LAST_APPLIED
+  if not info:
+    merged["override"] = {"file": None, "note": "没有训练参数表（全部用代码默认值）"}
+    return merged
+
+  info = dict(info)
+  source = Path(info.get("file") or "")
+  if source and source.exists():
+    target = params_dir / "training_config.yaml"
+    try:
+      target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+      info["copied_to"] = str(target)
+    except OSError as exc:  # 拷不动不算错，只留痕
+      info["copy_error"] = str(exc)
+  merged["override"] = info
+  return merged
+
+
 def write_run_params(
   env,
   train_cfg: Any,
@@ -361,7 +391,9 @@ def write_run_params(
   log_dir.mkdir(parents=True, exist_ok=True)
   params_dir = log_dir / "params"
   params_dir.mkdir(parents=True, exist_ok=True)
-  data = collect_run_params(env, train_cfg, task_id=task_id, code_root=code_root, extra=extra)
+  data = collect_run_params(
+    env, train_cfg, task_id=task_id, code_root=code_root, extra=_attach_override(params_dir, extra)
+  )
   path = params_dir / "summary.json"
   path.write_text(
     json.dumps(data, indent=2, ensure_ascii=False, default=str) + "\n", encoding="utf-8"
