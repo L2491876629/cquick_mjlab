@@ -347,17 +347,20 @@ def collect_run_params(
   }
 
 
-def _attach_override(params_dir: Path, extra: dict | None) -> dict:
-  """把「这轮用了哪份训练参数表、改了哪些项」并进 extra，并把表原文拷进 `params/`。
+def _write_effective_table(env, train_cfg: Any, params_dir: Path, extra: dict | None) -> dict:
+  """写 ``params/train_config.json``：**字段与参数表一一对应，值是实际生效值**。
 
-  来源是 `cquick_mjlab.config_override.LAST_APPLIED`——任务注册时加载
-  `<repo>/configs/<任务名>/train_config.yaml` 留下的记录（同进程可见）。
-  run 目录里留一份**同名**副本 `params/train_config.yaml`。
+  为什么不再拷表原文：表只说明"希望配置成什么"，命令行还能盖掉它；run 目录要留的是
+  "这轮到底用了什么"。拷原文会让复盘时看着像命令行没生效（踩过）。
+
+  数据来源：``config_override.LAST_APPLIED``（注册时叠加参数表的记录）+ 活配置
+  （``env.cfg`` 与 ``train_cfg``，两者都已是命令行解析后的实例）。
   """
   merged = dict(extra or {})
   try:
     from cquick_mjlab import config_override
-  except Exception:  # noqa: BLE001  参数表模块缺了也不该拖垮训练
+  except Exception as exc:  # noqa: BLE001  参数表模块缺了也不该拖垮训练
+    merged["override"] = {"file": None, "note": f"参数表模块导入失败: {exc}"}
     return merged
 
   info = config_override.LAST_APPLIED
@@ -367,13 +370,43 @@ def _attach_override(params_dir: Path, extra: dict | None) -> dict:
 
   info = dict(info)
   source = Path(info.get("file") or "")
-  if source and source.exists():
-    target = params_dir / "train_config.yaml"
+  data: dict | None = None
+  if source.is_file():
     try:
-      target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-      info["copied_to"] = str(target)
-    except OSError as exc:  # 拷不动不算错，只留痕
-      info["copy_error"] = str(exc)
+      data = config_override.load_yaml(source)
+    except Exception as exc:  # noqa: BLE001
+      info["read_error"] = str(exc)
+  if data is None:
+    merged["override"] = info
+    return merged
+
+  env_cfg = getattr(env, "cfg", None)
+  effective, cli, missing = config_override.effective_table(env_cfg, train_cfg, data)
+  payload = {
+    "_meta": {
+      "what": "本轮训练实际生效的参数（命令行覆盖之后）；字段与参数表一一对应，值不是表里的值",
+      "table": info.get("file"),
+      "stage": info.get("stage"),
+      "note": info.get("note"),
+      "cli_overrides": cli,
+      "missing_in_cfg": missing,
+      "table_changes": info.get("changes"),
+      "same_as_default": info.get("same_as_default"),
+    },
+    **effective,
+  }
+  target = params_dir / "train_config.json"
+  try:
+    target.write_text(
+      json.dumps(_jsonable(payload), indent=2, ensure_ascii=False, default=str) + "\n",
+      encoding="utf-8",
+    )
+    info["effective_file"] = str(target)
+    info["cli_overrides"] = [c["path"] for c in cli]
+    if missing:
+      info["missing_in_cfg"] = missing
+  except OSError as exc:  # 写不动不算错，只留痕
+    info["write_error"] = str(exc)
   merged["override"] = info
   return merged
 
@@ -393,7 +426,7 @@ def write_run_params(
   params_dir = log_dir / "params"
   params_dir.mkdir(parents=True, exist_ok=True)
   data = collect_run_params(
-    env, train_cfg, task_id=task_id, code_root=code_root, extra=_attach_override(params_dir, extra)
+    env, train_cfg, task_id=task_id, code_root=code_root, extra=_write_effective_table(env, train_cfg, params_dir, extra)
   )
   path = params_dir / "summary.json"
   path.write_text(

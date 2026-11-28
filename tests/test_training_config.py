@@ -183,6 +183,44 @@ def test_unknown_top_level_section_is_rejected() -> None:
     bad.unlink(missing_ok=True)
 
 
+def test_effective_table_reports_real_values() -> None:
+  """回读（写 run 目录 `params/train_config.json` 用）必须给**生效值**，不是表里抄的值。
+
+  命令行能盖掉表，所以"这轮用了什么"只能从活配置读。这里模拟一次命令行覆盖：
+  改活配置后，`effective_table` 应给出新值，并把它记进 `cli_overrides`。
+  """
+  from cquick_mjlab import config_override
+
+  env, play, rl = _fresh()
+  config_override.apply_training_table(env, rl, play)
+  data = config_override.load_yaml(config_override.table_path())
+
+  eff, cli, missing = config_override.effective_table(env, rl, data)
+  assert missing == [], f"表里有活配置找不到的路径：{missing}"
+  assert cli == [], f"还没命令行覆盖，不该有差异：{cli}"
+  assert eff["env"]["episode_length_s"] == 3.0
+  assert eff["env"]["scene"]["num_envs"] == 256
+  assert eff["env"]["rewards"]["r_terminal"] == -500.0, "标量简写 = 只改 weight，回读也给标量"
+  assert eff["env"]["rewards"]["r_track"] == 0.0, "S0 关着的奖励回读应为 0"
+  assert eff["env"]["events"]["reset_ball"]["params"]["speed_stages"] is None
+  assert eff["agent"]["max_iterations"] == 400
+  assert set(eff["env"]["rewards"]) == set(env.rewards), "字段必须和表一一对应"
+
+  # 模拟命令行：覆盖两项
+  env.scene.num_envs = 4
+  rl.max_iterations = 2
+  eff2, cli2, _ = config_override.effective_table(env, rl, data)
+  assert eff2["env"]["scene"]["num_envs"] == 4, "生效值应是命令行给的值"
+  assert eff2["agent"]["max_iterations"] == 2
+  paths = {c["path"] for c in cli2}
+  assert paths == {"env.scene.num_envs", "agent.max_iterations"}, paths
+  by_path = {c["path"]: c for c in cli2}
+  assert by_path["env.scene.num_envs"]["table"] == 256
+  assert by_path["env.scene.num_envs"]["effective"] == 4
+  # 没被覆盖的项仍然是表里的值
+  assert eff2["env"]["episode_length_s"] == 3.0
+
+
 if __name__ == "__main__":
   for name, fn in sorted(globals().items()):
     if name.startswith("test_"):

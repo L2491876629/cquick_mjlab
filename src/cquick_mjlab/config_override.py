@@ -350,6 +350,97 @@ def describe(env_cfg: Any, rl_cfg: Any) -> dict[str, Any]:
   }
 
 
+# ------------------------------------------------- 回读：表的字段结构 + 实际生效值
+_MISSING = object()
+
+
+def _child(node: Any, key: str) -> Any:
+  if isinstance(node, dict):
+    return node[key] if key in node else _MISSING
+  return getattr(node, key, _MISSING)
+
+
+def _plain(value: Any) -> Any:
+  """把张量 / numpy 标量 / tuple 化成 JSON 能吃的原生类型。"""
+  if isinstance(value, (str, int, float, bool)) or value is None:
+    return value
+  if isinstance(value, (list, tuple)):
+    return [_plain(v) for v in value]
+  if isinstance(value, dict):
+    return {str(k): _plain(v) for k, v in value.items()}
+  for attr in ("item", "tolist"):
+    fn = getattr(value, attr, None)
+    if callable(fn):
+      try:
+        return _plain(fn())
+      except Exception:  # noqa: BLE001  张量有多元素时 .item() 会抛，退回 repr
+        return repr(value)
+  return value if isinstance(value, (str, int, float, bool)) else repr(value)
+
+
+def _same(a: Any, b: Any) -> bool:
+  """宽松比较：列表逐项、浮点给容差、张量转原生再比。"""
+  try:
+    if isinstance(b, (list, tuple)) and isinstance(a, (list, tuple)):
+      return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
+      return False
+    if isinstance(a, float) or isinstance(b, float):
+      return abs(float(a) - float(b)) <= 1e-9 * max(1.0, abs(float(b)))
+    return bool(a == b)
+  except Exception:  # noqa: BLE001
+    return False
+
+
+def _walk(node: Any, spec: Any, path: str, cli: list[dict], missing: list[str]) -> Any:
+  if isinstance(spec, dict):
+    out: dict[str, Any] = {}
+    for key, sub in spec.items():
+      if isinstance(key, str) and key.startswith("_"):
+        continue  # 表里的 `_note` / `_stage` 是备注，不是参数
+      kid = _child(node, key)
+      sub_path = f"{path}.{key}"
+      if kid is _MISSING:
+        out[key] = None
+        missing.append(sub_path)
+        continue
+      out[key] = _walk(kid, sub, sub_path, cli, missing)
+    return out
+  # 表里对配置对象用标量简写（`r_track: -250.0` = 只改 weight），回读也按标量给
+  if dataclasses.is_dataclass(node) and hasattr(node, "weight") and not isinstance(spec, (dict, list, tuple)):
+    weight = getattr(node, "weight")
+    if not _same(weight, spec):
+      cli.append({"path": f"{path}.weight", "table": _plain(spec), "effective": _plain(weight)})
+    return _plain(weight)
+  if not _same(node, spec):
+    cli.append({"path": path, "table": _plain(spec), "effective": _plain(node)})
+  return _plain(node)
+
+
+def effective_table(env_cfg: Any, rl_cfg: Any, data: dict) -> tuple[dict, list[dict], list[str]]:
+  """按参数表的**字段结构**回读「实际生效值」（命令行已覆盖过配置实例）。
+
+  返回 ``(effective, cli_overrides, missing)``：
+
+  - ``effective``：与表同构的嵌套 dict，值取自活配置（`env.cfg` / `rl_cfg`）；
+  - ``cli_overrides``：``[{path, table, effective}]`` —— 表里写了但活配置不是这个值，
+    说明这一项被命令行改过（优先级 命令行 > 表）；
+  - ``missing``：表里有、活配置里找不到的路径（表写错键或上游删字段的信号）。
+  """
+  effective: dict[str, Any] = {}
+  cli: list[dict] = []
+  missing: list[str] = []
+  for section in ("env", "agent"):
+    if section not in data:
+      continue
+    root = env_cfg if section == "env" else rl_cfg
+    if root is None:
+      missing.append(section)
+      continue
+    effective[section] = _walk(root, data[section], section, cli, missing)
+  return effective, cli, missing
+
+
 def main(argv: list[str] | None = None) -> int:
   """打印训练参数表相对代码默认改了哪些项：``python -m cquick_mjlab.config_override``。"""
   import argparse

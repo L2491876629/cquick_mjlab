@@ -119,7 +119,7 @@ logs/rsl_rl/k1_trapping/2026-11-28_04-07-08_stage0/
 ├── params/
 │   ├── summary.json                  ★ 本次训练生效的参数快照（见下）
 │   ├── metadata.json                 部署契约（12 动作 / 64 观测 / 顺序 / scale）
-│   ├── train_config.yaml             本轮参数表原文（= configs/k1_trapping/train_config.yaml）
+│   ├── train_config.json             本轮实际生效值（命令行覆盖后；字段同参数表）
 │   ├── env.yaml                      框架全量环境配置（几千行，兜底用）
 │   └── agent.yaml                    框架全量训练配置
 ├── git/{cquick_mjlab,mjlab}.diff     当时的代码改动
@@ -281,7 +281,7 @@ agent:
 - **报错不静默**：未知键 / 试图设 `func` / 顶层多出别的段 → 直接报错，报错里带表的完整路径。
 - **写全才算数**：`env.rewards` 必须列全 20 项（少了哪项就静默用代码默认值，等于出现"第二份真相"）。
   `tests/test_training_config.py::test_table_lists_every_reward` 是硬闸——代码加奖励没同步表就红。
-- **可追溯**：每轮 run 目录自带 `params/train_config.yaml`（表原文）与
+- **可追溯**：每轮 run 目录自带 `params/train_config.json`（**当时实际生效值**，命令行覆盖后；字段与表一一对应）与
   `params/summary.json → extra.override`（逐项 `旧值 → 新值`、`same_as_default`）。
 - **新增任务**：加 `configs/<任务名>/train_config.yaml`，在该任务的 `config/<robot>/__init__.py` 里
   `apply_training_table(..., name="<任务名>")`，一行接通。
@@ -301,8 +301,8 @@ agent:
 | 训练显存不足 | 降 `configs/k1_trapping/train_config.yaml` 的 `scene.num_envs`（8 GB 卡用 256） |
 | `--agent.resume true` 报 `invalid choice 'true'` | tyro 的布尔值要写 `True`（大写） |
 | 改了参数表但训练没变 | 看启动时那行 `[cquick] 训练参数表 … → 覆盖 N 项`；再看 `<run>/params/summary.json → extra.override` 的逐项 `旧值 → 新值` |
-| 续训后成绩突然变差 | **`--agent.resume` 会重读参数表**：表在这期间改过就不是同一组参数。续训前 `diff <旧run>/params/train_config.yaml configs/k1_trapping/train_config.yaml` |
-| 想看某次训练到底用了什么 | `<run>/params/summary.json`（分层快照）+ `<run>/params/train_config.yaml`（表原文）+ `env.yaml` / `agent.yaml`（框架全量） |
+| 续训后成绩突然变差 | **`--agent.resume` 会重读参数表**：表在这期间改过就不是同一组参数。续训前比对 `<旧run>/params/train_config.json`（当时生效值）与本轮将生效的值，不同就不是同一组参数 |
+| 想看某次训练到底用了什么 | `<run>/params/summary.json`（分层快照）+ `<run>/params/train_config.json`（当时生效值）+ `env.yaml` / `agent.yaml`（框架全量） |
 | 回放/评测和训练不一致 | `play` 与 `eval` 都读同一张参数表；`eval` 用 ONNX（真产物）+ `auto_reset=False` |
 
 ---
