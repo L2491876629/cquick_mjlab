@@ -18,3 +18,4 @@ third_party/** linguist-vendored
 *.md text
 *.yaml text
 *.toml text
+*.lock text eol=lf

@@ -11,7 +11,9 @@ set -eu
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/.."
 W="$(pwd)"
-UV=/home/ros2/.local/bin/uv
+# uv 位置：优先 PATH，其次 ~/.local/bin（uv 官方安装器的落点）——不写死用户名
+UV="$(command -v uv || true)"
+[ -n "$UV" ] || UV="$HOME/.local/bin/uv"
 VENV="$W/.venv"
 
 # WSL 的 CUDA 驱动库在 /usr/lib/wsl/lib，默认不在 loader 路径里；warp 找不到就会报
@@ -28,8 +30,11 @@ BOOSTER_SHA=d0b9567
 
 echo "== 1/6 uv =="
 if [ ! -x "$UV" ]; then
+  echo "   没找到 uv，尝试用 pip 装到用户目录"
   if command -v pip3 >/dev/null 2>&1; then pip3 install --user uv
-  else /home/ros2/miniconda3/bin/pip install --user --no-warn-script-location uv; fi
+  elif command -v python3 >/dev/null 2>&1; then python3 -m pip install --user uv
+  else echo "!! 既没有 uv 也没有 pip3，先手动装 uv（https://docs.astral.sh/uv/）"; exit 1; fi
+  UV="$(command -v uv || echo "$HOME/.local/bin/uv")"
 fi
 "$UV" --version
 
@@ -91,7 +96,11 @@ echo "--- 5d 本包（可编辑安装，mjlab 靠 entry point 发现任务）---
 "$PY" -c "import cquick_mjlab; print('   cquick_mjlab', cquick_mjlab.__version__)"
 
 echo "== 6/6 依赖快照 =="
-"$UV" pip freeze --python "$PY" > requirements.lock
+# freeze 会把可编辑安装写成绝对路径 file:///home/<user>/...，换个用户名就装不上 ⇒ 归一成相对路径
+"$UV" pip freeze --python "$PY" \
+  | sed -E 's#^-e file://.*/third_party/([a-zA-Z_]+)$#-e ./third_party/\1#; s#^-e file://.*#-e .#' \
+  > requirements.lock
+grep -n "file:///" requirements.lock && { echo "!! requirements.lock 里还有绝对路径"; exit 1; } || true
 wc -l requirements.lock
 
 echo

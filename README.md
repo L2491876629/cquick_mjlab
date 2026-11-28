@@ -3,7 +3,8 @@
 战队自己的训练库：**一个任务 = `tasks/` 下的一个子包**，新增任务只加目录、不动库本身。
 当前唯一已实现任务是 `tasks/trapping/`（大创「泊球」停球），注册名 `Mjlab-Trapping-Flat-Booster-K1`。
 
-代码/权重/日志的唯一真相 = WSL `~/cquick_mjlab`。D 盘 `D:\K1机器人项目\机器人大创\` 放方案、实验记录与上游只读快照。
+代码/权重/日志的唯一真相 = 本仓库。内部方案与实验记录放 D 盘项目目录，**不在本仓库**——
+README 里指向 D 盘的路径对外部读者无效，队内成员按各自的项目目录对照。
 
 ---
 
@@ -66,7 +67,6 @@ cquick_mjlab/
 │       │   ├── config/k1/                 env_cfgs.py（接线总表）+ rl_cfg.py（PPO）+ 注册
 │       │   └── mdp/                       u_star | observations | rewards | events
 │       │                                  trapping_action | controllers | state_machine | perception
-│       └── dribble/                       占位（未实现）
 ├── scripts/{setup.sh, quickstart.sh, env.sh, check_task.py}
 ├── tests/{test_contracts.py, test_registry.py, test_training_config.py}   纯 CPU，不建仿真
 ├── third_party/{mjlab, booster_mjlab}            只读，`git diff` 必须为空
@@ -247,7 +247,7 @@ agent:
 - **优先级**：命令行 > 表 > 代码默认（`env_cfgs.py` / `rl_cfg.py`）。
   表在**任务注册时**自动加载（`tasks/trapping/config/k1/__init__.py`），所以原生
   `train Mjlab-Trapping-Flat-Booster-K1 …` 直接生效，**没有额外入口、没有多份阶段文件**。
-- **换课程**：把 D 盘 `K1停球策略训练/训练侧/07-训练参数表-五阶段.md` 里对应阶段的值抄进这张表。
+- **换课程**：把内部文档 `K1停球策略训练/训练侧/07-训练参数表-五阶段.md`（D 盘，不在本仓库）里对应阶段的值抄进这张表。
 - **自查**：`python -m cquick_mjlab.config_override` 打印本表相对代码默认改了哪些项 + 非零奖励项数。
   加 `--name <任务名>` / `--table <文件>` 可看别的表。
 - **报错不静默**：未知键 / 试图设 `func` / 顶层多出别的段 → 直接报错，报错里带表的完整路径。
