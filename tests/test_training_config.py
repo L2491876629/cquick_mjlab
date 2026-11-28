@@ -32,8 +32,19 @@ def _apply(path: str | Path | None = None):
   from cquick_mjlab import config_override
 
   env, play, rl = _fresh()
-  changes = config_override.apply_training_table(env, rl, play, path=path)
+  changes = config_override.apply_training_table(
+    env, rl, play, name=config_override.DEFAULT_TASK_CONFIG, path=path
+  )
   return env, rl, changes
+
+
+def test_table_lives_under_task_dir() -> None:
+  """参数表是**任务级**的：config/<任务名>/train_config.yaml，不在仓库根。"""
+  from cquick_mjlab import config_override
+
+  path = config_override.table_path()
+  assert path == ROOT / "config" / "k1_trapping" / "train_config.yaml", path
+  assert path.exists(), "训练参数表不存在"
 
 
 def test_table_is_loaded_at_registration() -> None:

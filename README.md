@@ -28,7 +28,7 @@ WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 \
     --env.scene.num-envs 256 --agent.max-iterations 1000 --agent.run-name stage0
 ```
 
-> **训练参数改哪里**：仓库根 `train_config.yaml`（奖励权重、PPO、环境规模、球况）。
+> **训练参数改哪里**：`config/k1_trapping/train_config.yaml`（任务级：奖励权重、PPO、环境规模、球况）。
 > 先看它相对代码默认改了什么：`python -m cquick_mjlab.config_override`；阶段取值表见 §11。
 
 > `third_party/`（mjlab、booster_mjlab，约 232 MB）**不在 git 里**，由 `setup.sh` 按固定 SHA 拉取。
@@ -66,7 +66,8 @@ cquick_mjlab/
 ├── runinfo.py                     训练参数快照
 ├── runner.py                      库级 PPO runner（快照 + ONNX 标注，失败不影响训练）
 ├── config_override.py             ★ 训练参数表加载器（命令行 > 表 > 代码默认）
-├── train_config.yaml              ★ 训练参数表的唯一实例（奖励权重 + PPO + 环境规模）
+├── config/k1_trapping/
+│   └── train_config.yaml          ★ 该任务的训练参数表（奖励权重 + PPO + 环境规模）
 ├── scripts/{setup.sh, quickstart.sh, env.sh, check_task.py}
 ├── tests/{test_contracts.py, test_registry.py}   纯 CPU，不建仿真
 ├── third_party/{mjlab, booster_mjlab}            只读，`git diff` 必须为空
@@ -217,10 +218,11 @@ python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 20 项奖励的
 
 ---
 
-## 11. 改训练参数：只有一份 `train_config.yaml`
+## 11. 改训练参数：任务级 `train_config.yaml`
 
-最常动的两类参数——**20 项奖励权重** 与 **PPO / 迭代 / 环境规模**——全在仓库根的
-`train_config.yaml` 里，**不用改代码**：
+最常动的两类参数——**20 项奖励权重** 与 **PPO / 迭代 / 环境规模**——全在
+`config/k1_trapping/train_config.yaml` 里，**不用改代码**。
+参数按**任务**分目录（库里以后有别的任务就再加 `config/<任务名>/`），不是库级参数：
 
 ```yaml
 _stage: S0 静球站定          # 只作备注
