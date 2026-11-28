@@ -10,30 +10,58 @@ README 里指向 D 盘的路径对外部读者无效，队内成员按各自的�
 
 ## 1. 快速开始（拿到仓库后照着敲）
 
+### 1.1 前置条件
+
+| 项 | 要求 | 说明 |
+|---|---|---|
+| 系统 | **WSL2 + Ubuntu 22.04**（原生 Linux 也可） | Windows 主机需已装 NVIDIA 驱动；`nvidia-smi` 在 WSL 里能看到卡 |
+| GPU | ≥ 8 GB 显存（本库实测：RTX 5060 Laptop 8 GB，256 envs 稳跑） | 显存不够先降 `configs/*/train_config.yaml` 的 `scene.num_envs` |
+| 磁盘 | ≥ 10 GB 空闲 | 依赖约 7 GB（torch 占大头）+ 上游源码 232 MB |
+| Python | 3.13（`setup.sh` 自动装） | 只用本仓库自己的 `.venv`，**不要复用 conda 环境** |
+| 工具 | `git`、`uv`（没有会被 `setup.sh` 用 pip 补装） | 国内网络无需手动配镜像，脚本已内置 |
+
+### 1.2 三步装好
+
 ```bash
-# 0) 前提：WSL2 Ubuntu-22.04 + NVIDIA 驱动 + 已装 uv（没有就 pip install --user uv）
-git clone <仓库地址> ~/cquick_mjlab && cd ~/cquick_mjlab
+git clone https://github.com/L2491876629/cquick_mjlab.git ~/cquick_mjlab && cd ~/cquick_mjlab
 
-# 1) 装环境（下载 mjlab / booster_mjlab 两个上游 + 依赖，约 7 GB，20–40 min）
-bash scripts/setup.sh
-
-# 2) 自检：环境 / GPU / 任务注册 / 契约，全绿再训练
-bash scripts/quickstart.sh            # 加 --gpu 会多跑一次 8 env × 4 步冒烟
+bash scripts/setup.sh          # 拉两个上游（按 SHA 钉住）+ 建 .venv + 装依赖；约 7 GB / 20–40 min，可重复跑
+bash scripts/quickstart.sh --gpu   # 自检：环境 / GPU / 3 组测试 / 任务注册 / 参数表 / 8env×4步冒烟
 ```
 
-看到 `ALL GREEN` 就可以开训：
+看到最后一行 **`ALL GREEN`** 就可以开训。
+
+### 1.3 开训
 
 ```bash
 cd ~/cquick_mjlab && source scripts/env.sh
-WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 \
-    --env.scene.num-envs 256 --agent.max-iterations 1000 --agent.run-name stage0
+WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 --agent.run-name s0_static
 ```
 
-> **训练参数改哪里**：`configs/k1_trapping/train_config.yaml`（任务级：奖励权重、PPO、环境规模、球况）。
-> 先看它相对代码默认改了什么：`python -m cquick_mjlab.config_override`；阶段取值表见 §11。
+**不要**再手写 `--env.scene.num-envs` / `--agent.max-iterations`：这些都在
+`configs/k1_trapping/train_config.yaml` 里（任务级唯一参数表），命令行只用来临时覆盖。
+
+> **改训练参数**：改 `configs/k1_trapping/train_config.yaml`（奖励权重、PPO、环境规模、球况）。
+> 先看它相对代码默认改了什么：`python -m cquick_mjlab.config_override`；阶段取值见 §11。
 
 > `third_party/`（mjlab、booster_mjlab，约 232 MB）**不在 git 里**，由 `setup.sh` 按固定 SHA 拉取。
-> 克隆下来直接 `train` 会 `ImportError`——必须先跑第 1 步。
+> 克隆下来直接 `train` 会 `ImportError`——必须先跑 `setup.sh`。
+
+### 1.4 上游依赖（钉住版本，别乱升）
+
+| 组件 | 来源 | 版本 / 提交 | 为什么是它 |
+|---|---|---|---|
+| `mjlab` | `github.com/mujocolab/mjlab` | `b517e0c` | 任务注册表、manager-based env、RSL-RL runner 的来源；booster_mjlab 的 `pyproject` 本来就是这么钉的 |
+| `booster_mjlab` | `github.com/IntelligentRoboticsLab/booster_mjlab` | `d0b9567` | K1 机器人资产、基础 velocity 任务（我们的 env_cfg 继承它） |
+| Python | uv 管理 | 3.13 | mjlab 栈要求 ≥ 3.11，本项目在 3.13 实测通过 |
+| torch | pip | ≥ 2.14 | mjlab 的 warp/RSL-RL 与 2.14 对齐 |
+| mujoco / mujoco-warp | pip | `~=3.16` | 物理后端 |
+| warp-lang | pip | ≥ 1.15 | 必须有：mujoco-warp 的 kernel 编译依赖 |
+| rsl-rl-lib | pip | `5.5.1` | PPO 实现（runner 基类） |
+| onnx / onnxruntime | pip | 最新 | 导出与校验部署产物 |
+
+版本与 SHA 全部写在 `scripts/setup.sh` 顶部（`MJLAB_SHA` / `BOOSTER_SHA`）；改版本＝改那里 + 重跑 `setup.sh`。
+`third_party/` 是**只读**的：任何时候 `git -C third_party/mjlab status` 都应为干净。
 
 ---
 
@@ -259,3 +287,29 @@ agent:
   `apply_training_table(..., name="<任务名>")`，一行接通。
 - **前提**：表按仓库相对路径找（`Path(__file__).parents[2]`），所以用仓库里的
   `pip install -e .`；装成 wheel 进 site-packages 时会**静默退回代码默认**（训练照跑，参数不是表里的）。
+
+---
+
+## 12. 常见问题（都是踩过的）
+
+| 症状 | 原因 / 修法 |
+|---|---|
+| `train: command not found` | 没进环境：`source scripts/env.sh`（每个新终端都要） |
+| `ModuleNotFoundError: mjlab` | 没跑 `bash scripts/setup.sh`，或 `third_party/` 没拉下来 |
+| `nvidia-smi` 正常但报 `Invalid device identifier: cuda:0` | WSL 的 CUDA 库不在 loader 路径：`export LD_LIBRARY_PATH=/usr/lib/wsl/lib`（`env.sh` 已含） |
+| 克隆上游卡住 / 0 字节 | `setup.sh` 直连不通会自动走 `ghfast.top` 镜像；也可自己设 `HTTPS_PROXY` 再跑 |
+| 训练显存不足 | 降 `configs/k1_trapping/train_config.yaml` 的 `scene.num_envs`（8 GB 卡用 256） |
+| `--agent.resume true` 报 `invalid choice 'true'` | tyro 的布尔值要写 `True`（大写） |
+| 改了参数表但训练没变 | 看启动时那行 `[cquick] 训练参数表 … → 覆盖 N 项`；再看 `<run>/params/summary.json → extra.override` 的逐项 `旧值 → 新值` |
+| 续训后成绩突然变差 | **`--agent.resume` 会重读参数表**：表在这期间改过就不是同一组参数。续训前 `diff <旧run>/params/train_config.yaml configs/k1_trapping/train_config.yaml` |
+| 想看某次训练到底用了什么 | `<run>/params/summary.json`（分层快照）+ `<run>/params/train_config.yaml`（表原文）+ `env.yaml` / `agent.yaml`（框架全量） |
+| 回放/评测和训练不一致 | `play` 与 `eval` 都读同一张参数表；`eval` 用 ONNX（真产物）+ `auto_reset=False` |
+
+---
+
+## 13. 许可证
+
+**MIT**，见 [`LICENSE`](LICENSE)。Copyright (c) 2026 李日睿（CQuick RoboCup Team）。
+
+引用本项目时请注明仓库地址与任务 ID（`Mjlab-Trapping-Flat-Booster-K1`）。
+上游 `mjlab` / `booster_mjlab` 各自遵循其原始许可，本项目只做组合与任务实现，不重分发它们的源码。

@@ -7,6 +7,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cquick-mjlab"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "李日睿", email = "L2491876629@users.noreply.github.com" }]
+keywords = ["robocup", "humanoid", "reinforcement-learning", "mjlab", "booster-k1"]
 # 版本只在 src/cquick_mjlab/__init__.py 的 __version__ 写一处
 dynamic = ["version"]
 description = "CQuick 战队 mjlab 训练库：K1 机器人的任务集合（当前含 trapping 停球），基于 booster_mjlab / mjlab"
