@@ -71,7 +71,7 @@ cquick_mjlab/
 ├── tests/{test_contracts.py, test_registry.py, test_training_config.py}   纯 CPU，不建仿真
 ├── third_party/{mjlab, booster_mjlab}            只读，`git diff` 必须为空
 ├── logs/rsl_rl/<experiment_name>/<run>/          训练产物（不入 git）
-└── weights/                                      选定的权重与 metadata（手动归档）
+└── weights/                                      手选权重留档（*.pt/*.onnx 不入 git；规矩见其 README）
 ```
 
 规则：**三个 `config*` 各管一摊**——仓库根 `configs/<任务名>/` 放参数表（**数据**）、
@@ -204,7 +204,8 @@ python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 20 项奖励的
 - **不进 git**：`.venv/`、`third_party/`、`logs/`、`wandb/`、`*.egg-info/`（见 `.gitignore`）。
 - `src/cquick_mjlab.egg-info/` 是 `pip install -e .` 自动生成的**安装元数据**（包名/版本/entry point/top_level），
   不是源码、不需要手改、删了下次安装会重建；已经 `.gitignore` 掉。
-- 权重与视频留在 `logs/`；要留档就手动拷到 `weights/` 并把 `params/metadata.json` 一起带上。
+- 权重与视频留在 `logs/`；要留档就手动拷到 `weights/`（`.pt`/`.onnx` 已被 git 忽略），
+  部署契约**现生成**：`python -m cquick_mjlab.deploy export-metadata --module cquick_mjlab.tasks.trapping.deployment_contract --out weights/trapping_metadata.json`，别拷旧 run 里那份（`action_scale` 曾经是 0）。
 - `.gitattributes` 把 `.pt/.onnx/.mp4` 标成 binary，避免 diff/合并把它们当文本处理。
 
 ---

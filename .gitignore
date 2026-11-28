@@ -6,3 +6,6 @@ __pycache__/
 wandb/
 *.egg-info/
 eval_result.*
+weights/*.pt
+weights/*.onnx
+weights/*.mp4
