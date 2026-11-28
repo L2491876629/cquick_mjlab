@@ -45,6 +45,7 @@ cquick_mjlab/
 │       ├── trapping/              ★ 停球
 │       │   ├── contract.py        关节名 / 动作 scale / 默认站姿（唯一来源）
 │       │   ├── deployment_contract.py  12 动作 / 64 观测的导出契约
+│       │   ├── reward_manifest.py ★ 19 项奖励的单一视图（谁负责/教什么/怎么判活）
 │       │   ├── config/k1/         env_cfgs.py（接线总表）+ rl_cfg.py（PPO）+ 注册
 │       │   └── mdp/               u_star | observations | rewards | events
 │       │                          trapping_action | controllers | state_machine | perception
@@ -170,12 +171,13 @@ python -m cquick_mjlab.eval report --json eval.json     # 只看结果
 ```bash
 bash scripts/quickstart.sh --gpu         # 环境 + 契约 + 注册 + GPU 冒烟，一条搞定
 python tests/test_contracts.py           # 7 项：头臂控制、感知延迟、状态机、metadata
-python tests/test_registry.py            # 9 项：注册表、动作/观测契约、scale 单一来源、ONNX 工具
+python tests/test_registry.py            # 10 项：注册表、动作/观测契约、scale 单一来源、ONNX 工具、奖励清单
+python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 19 项奖励的完整表（权重/归属/判据）
 ```
 
-必须重跑的时机：改 action 顺序/scale、改 obs 项、改奖励键名、升级上游、改默认站姿。
+必须重跑的时机：改 action 顺序/scale、改 obs 项、**改奖励（增删项或改 func）**、升级上游、改默认站姿。
 `test_registry.py` 里的 `test_default_pose_matches_upstream` 会在上游改默认站姿时变红——
-这是故意的，比人肉记可靠。
+这是故意的，比人肉记可靠。奖励清单同理：谁加了项没更新 `reward_manifest.py`，测试直接红。
 
 ---
 
@@ -192,6 +194,8 @@ python tests/test_registry.py            # 9 项：注册表、动作/观测契�
 ## 9. 大文件与 git
 
 - **不进 git**：`.venv/`、`third_party/`、`logs/`、`wandb/`、`*.egg-info/`（见 `.gitignore`）。
+- `src/cquick_mjlab.egg-info/` 是 `pip install -e .` 自动生成的**安装元数据**（包名/版本/entry point/top_level），
+  不是源码、不需要手改、删了下次安装会重建；已经 `.gitignore` 掉。
 - 权重与视频留在 `logs/`；要留档就手动拷到 `weights/` 并把 `params/metadata.json` 一起带上。
 - `.gitattributes` 把 `.pt/.onnx/.mp4` 标成 binary，避免 diff/合并把它们当文本处理。
 

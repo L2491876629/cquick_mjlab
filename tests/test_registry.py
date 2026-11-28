@@ -250,6 +250,33 @@ def test_eval_metrics_summary() -> None:
   assert s["track_error_mean"]["n"] == 1
 
 
+def test_reward_manifest_matches_cfg() -> None:
+  """奖励清单（定性）与实际 cfg（定量）必须一一对应，且归属分类与真实来源一致。"""
+  from booster_mjlab.tasks.velocity.config.k1.env_cfgs import booster_k1_flat_env_cfg
+  from mjlab.tasks.registry import load_env_cfg
+
+  from cquick_mjlab.tasks.trapping.reward_manifest import BY_NAME, MANIFEST, check, ownership_of
+
+  ours = load_env_cfg(TASK_ID)
+  base = booster_k1_flat_env_cfg()
+
+  problems = check(ours.rewards)
+  assert not problems, "\n".join(problems)
+  assert len(ours.rewards) == 19, f"奖励项数变成 {len(ours.rewards)}，清单要同步更新"
+
+  detected = ownership_of(ours.rewards, base.rewards)
+  for name, owner in detected.items():
+    assert BY_NAME[name].owner == owner, (
+      f"{name}: 清单写 {BY_NAME[name].owner}，按代码实际是 {owner}"
+    )
+
+  # 每项都要写清"教什么/预算/怎么判断还活着"，防止清单退化成名字列表
+  for spec in MANIFEST:
+    assert len(spec.purpose) >= 8, f"{spec.name} 的 purpose 太短"
+    assert len(spec.budget) >= 4, f"{spec.name} 的 budget 太短"
+    assert len(spec.live_check) >= 8, f"{spec.name} 的 live_check 太短"
+
+
 if __name__ == "__main__":
   for name, fn in sorted(globals().items()):
     if name.startswith("test_"):
