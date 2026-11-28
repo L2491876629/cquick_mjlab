@@ -40,42 +40,42 @@ WANDB_MODE=offline train Mjlab-Trapping-Flat-Booster-K1 \
 
 ```text
 cquick_mjlab/
-├── src/cquick_mjlab/
-│   ├── contract / deploy / eval / runinfo / runner   ← 库级，与任务无关
-│   ├── config/ball_calib.py       跨任务共享标定（球物性，P3 待填）
+├── config/                                ★ 训练参数表（数据，按任务分目录）
+│   └── k1_trapping/train_config.yaml      该任务的唯一参数来源（奖励权重 + PPO + 环境规模）
+├── src/cquick_mjlab/                      库代码
+│   ├── config_override.py                 ★ 参数表加载器（命令行 > 表 > 代码默认）
+│   ├── runinfo.py                         一次训练的参数快照
+│   ├── runner.py                          库级 PPO runner（快照 + ONNX 契约标注）
+│   ├── config/ball_calib.py               跨任务共享标定（球物性，P3 待填）
+│   ├── deploy/                            部署侧机制
+│   │   ├── metadata.py                    ExportMetadata（契约的机器可读形式）
+│   │   ├── onnx_tools.py                  标注 / 校验 ONNX
+│   │   ├── obs_builder.py                 按契约拼 64 维观测（拼错会报错，不静默）
+│   │   ├── policy.py                      ONNX 推理封装
+│   │   └── __main__.py                    CLI：info / check / annotate / obs / export-metadata
+│   ├── eval/                              评测
+│   │   ├── rollout.py                     在仿真里跑 N 个 episode（auto_reset=False）
+│   │   ├── metrics.py                     指标与汇总
+│   │   └── __main__.py                    CLI：rollout / report
 │   └── tasks/
-│       ├── __init__.py            import_packages 递归导入 ⇒ 任务 import 即注册
-│       ├── trapping/              ★ 停球
-│       │   ├── contract.py        关节名 / 动作 scale / 默认站姿（唯一来源）
-│       │   ├── deployment_contract.py  12 动作 / 64 观测的导出契约
-│       │   ├── reward_manifest.py ★ 20 项奖励的单一视图（谁负责/教什么/怎么判活）
-│       │   ├── config/k1/         env_cfgs.py（接线总表）+ rl_cfg.py（PPO）+ 注册
-│       │   └── mdp/               u_star | observations | rewards | events
-│       │                          trapping_action | controllers | state_machine | perception
-│       └── dribble/               占位（未实现）
-├── deploy/                        部署侧机制
-│   ├── metadata.py                ExportMetadata（契约的机器可读形式）
-│   ├── onnx_tools.py              标注 / 校验 ONNX
-│   ├── obs_builder.py             按契约拼 64 维观测（拼错会报错，不静默）
-│   ├── policy.py                  ONNX 推理封装
-│   └── __main__.py                CLI：info / check / annotate / obs / export-metadata
-├── eval/                          评测
-│   ├── rollout.py                 在仿真里跑 N 个 episode（auto_reset=False）
-│   ├── metrics.py                 指标与汇总
-│   └── __main__.py                CLI：rollout / report
-├── runinfo.py                     训练参数快照
-├── runner.py                      库级 PPO runner（快照 + ONNX 标注，失败不影响训练）
-├── config_override.py             ★ 训练参数表加载器（命令行 > 表 > 代码默认）
-├── config/k1_trapping/
-│   └── train_config.yaml          ★ 该任务的训练参数表（奖励权重 + PPO + 环境规模）
+│       ├── __init__.py                    import_packages 递归导入 ⇒ 任务 import 即注册
+│       ├── trapping/                      ★ 停球
+│       │   ├── contract.py                关节名 / 动作 scale / 默认站姿（唯一来源）
+│       │   ├── deployment_contract.py     12 动作 / 64 观测的导出契约
+│       │   ├── reward_manifest.py         ★ 20 项奖励的单一视图（谁负责/教什么/怎么判活）
+│       │   ├── config/k1/                 env_cfgs.py（接线总表）+ rl_cfg.py（PPO）+ 注册
+│       │   └── mdp/                       u_star | observations | rewards | events
+│       │                                  trapping_action | controllers | state_machine | perception
+│       └── dribble/                       占位（未实现）
 ├── scripts/{setup.sh, quickstart.sh, env.sh, check_task.py}
-├── tests/{test_contracts.py, test_registry.py}   纯 CPU，不建仿真
+├── tests/{test_contracts.py, test_registry.py, test_training_config.py}   纯 CPU，不建仿真
 ├── third_party/{mjlab, booster_mjlab}            只读，`git diff` 必须为空
 ├── logs/rsl_rl/<experiment_name>/<run>/          训练产物（不入 git）
 └── weights/                                      选定的权重与 metadata（手动归档）
 ```
 
-规则：`tasks/<task>/config/<robot>/` 是「任务 × 机型」的落点；以后有 T1 等机型就加
+规则：**两个 `config` 不是一回事**——仓库根的 `config/<任务名>/` 放参数表（数据），
+`src/cquick_mjlab/config/` 放跨任务标定代码。`tasks/<task>/config/<robot>/` 是「任务 × 机型」的落点；以后有 T1 等机型就加
 `trapping/config/t1/`，同一个任务的 `mdp/` 共用。**机器人的关节名与动作 scale 现在放在
 `trapping/contract.py`**（只有一个任务时不做空分层）；出现第二个任务要复用时，整体搬到
 `src/cquick_mjlab/robots/k1/`——触发条件写在那个文件的文档字符串里。
@@ -91,6 +91,7 @@ logs/rsl_rl/k1_trapping/2026-11-28_04-07-08_stage0/
 ├── params/
 │   ├── summary.json                  ★ 本次训练生效的参数快照（见下）
 │   ├── metadata.json                 部署契约（12 动作 / 64 观测 / 顺序 / scale）
+│   ├── train_config.yaml             本轮参数表原文（= config/k1_trapping/train_config.yaml）
 │   ├── env.yaml                      框架全量环境配置（几千行，兜底用）
 │   └── agent.yaml                    框架全量训练配置
 ├── git/{cquick_mjlab,mjlab}.diff     当时的代码改动
@@ -178,7 +179,7 @@ python -m cquick_mjlab.eval report --json eval.json     # 只看结果
 bash scripts/quickstart.sh --gpu         # 环境 + 契约 + 注册 + GPU 冒烟，一条搞定
 python tests/test_contracts.py           # 7 项：头臂控制、感知延迟、状态机、metadata
 python tests/test_registry.py            # 10 项：注册表、动作/观测契约、scale 单一来源、ONNX 工具、奖励清单
-python tests/test_training_config.py     # 8 项：训练参数表（加载/静球机制/命令行覆盖/报错）
+python tests/test_training_config.py     # 10 项：参数表位置/加载/写全 20 项/静球机制/命令行覆盖/报错
 python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 20 项奖励的完整表（权重/归属/判据）
 ```
 
@@ -243,10 +244,17 @@ agent:
 ```
 
 - **优先级**：命令行 > 表 > 代码默认（`env_cfgs.py` / `rl_cfg.py`）。
-  表在**任务注册时**自动加载，所以原生 `train Mjlab-Trapping-Flat-Booster-K1 …` 直接生效，
-  **没有额外入口、没有多份阶段文件**。
+  表在**任务注册时**自动加载（`tasks/trapping/config/k1/__init__.py`），所以原生
+  `train Mjlab-Trapping-Flat-Booster-K1 …` 直接生效，**没有额外入口、没有多份阶段文件**。
 - **换课程**：把 D 盘 `K1停球策略训练/训练侧/07-训练参数表-五阶段.md` 里对应阶段的值抄进这张表。
 - **自查**：`python -m cquick_mjlab.config_override` 打印本表相对代码默认改了哪些项 + 非零奖励项数。
-- **报错不静默**：未知键 / 试图设 `func` / 顶层多出别的段 → 直接报错并列出可选项。
-- **可追溯**：每轮 run 目录自带 `params/training_config.yaml`（表原文）与
-  `params/summary.json → extra.override`（逐项 `旧值 → 新值`）。
+  加 `--name <任务名>` / `--table <文件>` 可看别的表。
+- **报错不静默**：未知键 / 试图设 `func` / 顶层多出别的段 → 直接报错，报错里带表的完整路径。
+- **写全才算数**：`env.rewards` 必须列全 20 项（少了哪项就静默用代码默认值，等于出现"第二份真相"）。
+  `tests/test_training_config.py::test_table_lists_every_reward` 是硬闸——代码加奖励没同步表就红。
+- **可追溯**：每轮 run 目录自带 `params/train_config.yaml`（表原文）与
+  `params/summary.json → extra.override`（逐项 `旧值 → 新值`、`same_as_default`）。
+- **新增任务**：加 `config/<任务名>/train_config.yaml`，在该任务的 `config/<robot>/__init__.py` 里
+  `apply_training_table(..., name="<任务名>")`，一行接通。
+- **前提**：表按仓库相对路径找（`Path(__file__).parents[2]`），所以用仓库里的
+  `pip install -e .`；装成 wheel 进 site-packages 时会**静默退回代码默认**（训练照跑，参数不是表里的）。

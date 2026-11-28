@@ -12,7 +12,17 @@
     eval/                         评测（与任务无关）：跑 episode、算指标、出 json/csv
     runinfo.py                    一次训练的参数快照（写进 run 目录 params/summary.json）
     runner.py                     库级 PPO runner（挂参数快照 + ONNX 契约标注）
-    config/                       跨任务共享标定（ball_calib.py：球物性）
+    config_override.py            训练参数表加载器（命令行 > 表 > 代码默认）
+    config/                       跨任务共享**代码**标定（ball_calib.py：球物性）
+
+## 训练参数表（注意别和包内 config/ 混淆）
+
+    <repo>/config/<任务名>/train_config.yaml      ← **数据**：该任务的训练参数唯一来源
+    <repo>/src/cquick_mjlab/config/               ← **代码**：跨任务共享标定
+
+每个任务一张表，在任务注册时自动叠加（`train` 直接读，无需额外入口）。
+停球这张是 `config/k1_trapping/train_config.yaml`；查看改动用
+`python -m cquick_mjlab.config_override`。
 
 ## 三条命令
 
@@ -24,4 +34,4 @@
 ``list_envs`` 能看到这里注册的每个任务（当前：``Mjlab-Trapping-Flat-Booster-K1``）。
 """
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"

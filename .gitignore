@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 wandb/
 *.egg-info/
+eval_result.*

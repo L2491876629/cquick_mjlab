@@ -1,11 +1,13 @@
 """训练参数表（`train_config.yaml`）的纯 CPU 测试。
 
-覆盖五件事：
-1. 表能被任务注册加载（`train` 直接生效，无需额外入口）；
-2. 值真的落进配置（episode / num_envs / 奖励权重）；
-3. 静球机制（`speed_stages: null` + `speed_range: [0,0]`）没被破坏；
-4. 优先级仍是 命令行 > 表 > 代码默认；
-5. 写错键 / 设 func / 乱加顶层段会**报错**，不静默忽略。
+覆盖：
+1. 表存在且位置正确（`config/k1_trapping/train_config.yaml`，任务级）；
+2. 表能被任务注册加载（`train` 直接生效，无需额外入口）；
+3. 值真的落进配置（episode / num_envs / 奖励权重）；
+4. 表**列全 20 项奖励**——代码加了新奖励而表里没写，这里会红；
+5. 静球机制（`speed_stages: null` + `speed_range: [0,0]`）没被破坏；
+6. 优先级仍是 命令行 > 表 > 代码默认；
+7. 写错键 / 设 func / 乱加顶层段会**报错**，不静默忽略。
 """
 
 from __future__ import annotations
@@ -98,12 +100,36 @@ def test_cli_overrides_table() -> None:
   assert parsed.env.episode_length_s == 3.0, "参数表的值被丢了"
 
 
-def test_no_table_is_skipped(tmp_path=None) -> None:
+def test_no_table_is_skipped() -> None:
   """表不存在时不许崩（新 clone、或临时改名时还能跑 list-envs）。"""
   missing = ROOT / "train_config.DOES_NOT_EXIST.yaml"
   env, _, changes = _apply(missing)
   assert changes == []
   assert env.episode_length_s != 3.0  # 回到代码默认 4.0
+
+
+def test_table_lists_every_reward() -> None:
+  """唯一参数表必须**写全**：代码里的 20 项奖励一项都不能漏。
+
+  表里少写一项时引擎只会静默用代码默认值（那是"第二份真相"），所以这条测试是硬闸：
+  以后在 `env_cfgs.py` 加/删奖励，必须同步 `train_config.yaml`，否则这里报出差集。
+  """
+  from cquick_mjlab import config_override
+
+  table = config_override.load_yaml(config_override.table_path())
+  listed = set(table["env"]["rewards"])
+  env, _, _ = _apply()
+  expected = set(env.rewards)
+  assert listed == expected, (
+    f"表里缺 {sorted(expected - listed)}；表里多 {sorted(listed - expected)}"
+  )
+  assert len(expected) == 20, f"奖励项数应为 20，实际 {len(expected)}"
+  # agent 段同理：不许出现表里有、配置里没有的键
+  import dataclasses
+
+  rl_fields = {f.name for f in dataclasses.fields(type(_fresh()[2]))}
+  extra = set(table["agent"]) - rl_fields
+  assert not extra, f"表里有 agent 不认识的键：{sorted(extra)}"
 
 
 def test_unknown_key_is_rejected() -> None:

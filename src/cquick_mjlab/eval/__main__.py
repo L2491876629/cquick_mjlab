@@ -55,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
   p.add_argument("--num-envs", type=int, default=1)
   p.add_argument("--seed", type=int, default=0)
   p.add_argument("--device", default="cuda:0")
-  p.add_argument("--out", default="eval_result.json")
+  p.add_argument("--out", default="logs/eval/eval_result.json", help="默认落在 logs/eval/（不入 git）")
   p.add_argument("--csv", default=None)
   p.add_argument("--quiet", action="store_true")
   p.set_defaults(func=_cmd_rollout)

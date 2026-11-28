@@ -63,7 +63,7 @@ agent:
 3. 奖励项给标量 = 设 `weight`；给 `{weight, params}` 走字段递归；
 4. `func` 一律不许在 yaml 里设（函数无法用文本表达）；
 5. list 会自动转成 tuple（配置里大量区间是 tuple）；
-6. 位置：**上 unknown key 直接 KeyError**。
+6. 任何一层遇到未知键都直接 `KeyError`，并在报错里列出可用项；报错带表的完整路径。
 """
 
 from __future__ import annotations
@@ -174,10 +174,10 @@ def _apply(obj: Any, data: dict, prefix: str, changes: list[Change], source: str
         new = _merge(None, value, path, changes, source)
         obj[key] = new
         if len(changes) > before:
-            last = changes[-1]
-            changes[-1] = Change(last.path, "<新键>", last.new)
+          last = changes[-1]
+          changes[-1] = Change(last.path, "<新键>", last.new)
         else:
-            changes.append(Change(path, "<新键>", new))
+          changes.append(Change(path, "<新键>", new))
         continue
       obj[key] = _merge(obj[key], value, path, changes, source)
       continue
@@ -258,25 +258,6 @@ def format_changes(changes: list[Change]) -> str:
   return "\n".join(lines)
 
 
-def summary_keys(cfg: Any) -> dict[str, Any]:
-  """--dry-run 用的几个关键值（看这次到底跑多大）。"""
-  out: dict[str, Any] = {}
-  env = getattr(cfg, "env", None)
-  agent = getattr(cfg, "agent", None)
-  if env is not None:
-    out["env.scene.num_envs"] = getattr(getattr(env, "scene", None), "num_envs", None)
-    out["env.episode_length_s"] = getattr(env, "episode_length_s", None)
-    rewards = getattr(env, "rewards", None) or {}
-    weights = {k: t.weight for k, t in rewards.items()}
-    out["奖励项数（total）"] = len(weights)
-    out["奖励项数（非零）"] = sum(1 for w in weights.values() if abs(w) > 1e-12)
-  if agent is not None:
-    out["agent.max_iterations"] = getattr(agent, "max_iterations", None)
-    out["agent.seed"] = getattr(agent, "seed", None)
-    out["agent.run_name"] = getattr(agent, "run_name", None)
-  return out
-
-
 # ------------------------------------------------- 训练参数表（任务级，每个任务一张）
 TABLE_DIR = "config"
 """仓库根的 `config/`：里面一个任务一个子目录。"""
@@ -295,7 +276,13 @@ LAST_APPLIED: dict[str, Any] | None = None
 
 
 def table_path(name: str = DEFAULT_TASK_CONFIG, root: str | Path | None = None) -> Path:
-  """`<repo>/config/<name>/train_config.yaml`（本文件在 ``<repo>/src/cquick_mjlab/``）。"""
+  """`<repo>/config/<name>/train_config.yaml`（本文件在 ``<repo>/src/cquick_mjlab/``）。
+
+  表**随仓库走**：`pip install -e .` 时这个路径就是仓库里的真文件。
+  若把本包装成 wheel 装进 site-packages，按仓库相对路径就找不到表了——
+  那种情况会**静默退回代码默认**（`apply_training_table` 返回空），训练照跑但参数不是表里的。
+  训练一律用仓库里的 editable 安装。
+  """
   base = Path(root).expanduser() if root is not None else Path(__file__).resolve().parents[2]
   return base / TABLE_DIR / name / TABLE_NAME
 
@@ -314,7 +301,7 @@ def apply_training_table(
   命令行仍能覆盖，因为 mjlab 把 ``TrainConfig.from_task()`` 返回的实例当作 tyro 的默认值。
 
   文件不存在时**跳过**（刚 clone 下来还没建表也能跑 `list-envs`）；
-  文件写错（未知键、试图设 func）则直接抛错并指出哪一行不对。
+  文件写错（未知键、试图设 func、顶层多出别的段）则直接抛错，报错里带**表的完整路径**。
   """
   global LAST_APPLIED
 
@@ -332,12 +319,12 @@ def apply_training_table(
 
   changes: list[Change] = []
   if "env" in data:
-    changes += apply_overrides(env_cfg, data["env"], source=f"{table.name}[env]", prefix="env.")
+    changes += apply_overrides(env_cfg, data["env"], source=f"{table}[env]", prefix="env.")
     if play_cfg is not None:
       # 回放用的副本跟着一起改，但只记一遍日志
-      apply_overrides(play_cfg, data["env"], source=f"{table.name}[env]", prefix="env.")
+      apply_overrides(play_cfg, data["env"], source=f"{table}[env]", prefix="env.")
   if "agent" in data:
-    changes += apply_overrides(rl_cfg, data["agent"], source=f"{table.name}[agent]", prefix="agent.")
+    changes += apply_overrides(rl_cfg, data["agent"], source=f"{table}[agent]", prefix="agent.")
 
   real = [c for c in changes if not c.is_noop]
   LAST_APPLIED = {

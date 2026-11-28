@@ -3,8 +3,17 @@
 任务 ID 命名沿用上游格式 `Mjlab-<族>-<变体>-Booster-K1`：
     Mjlab-Trapping-Flat-Booster-K1
 
-    train Mjlab-Trapping-Flat-Booster-K1 --env.scene.num-envs 256
+    train Mjlab-Trapping-Flat-Booster-K1 --agent.run-name s0_static
     play  Mjlab-Trapping-Flat-Booster-K1 --checkpoint-file logs/.../model_500.pt
+
+（`train` 不用再写 `--env.scene.num-envs`：环境数、迭代数、奖励权重都来自训练参数表。）
+
+## 训练参数表（本任务的唯一参数来源）
+
+    <repo>/config/k1_trapping/train_config.yaml
+
+在**注册时**（本文件末尾）自动叠到下面这三个配置实例上，所以原生 `train` 直接生效：
+命令行 > 表 > 代码默认。查看本表相对代码默认改了什么：`python -m cquick_mjlab.config_override`。
 
 ## 为什么 runner 用「工厂函数」而不是直接给类
 
@@ -19,6 +28,8 @@ mjlab 启动时会遍历 ``mjlab.tasks`` entry point 并**立刻 import** 我们
 """
 
 from __future__ import annotations
+
+import sys
 
 from mjlab.tasks.registry import register_mjlab_task
 
@@ -58,11 +69,12 @@ if _TABLE_CHANGES:
   _info = config_override.LAST_APPLIED or {}
   _desc = config_override.describe(_ENV_CFG, _RL_CFG)
   _real = sum(1 for c in _TABLE_CHANGES if not c.is_noop)
-  print(
+  print(  # 走 stderr：别污染 `check_task.py` / `deploy` 这类读 stdout 的输出
     f"[cquick] 训练参数表 config/{CONFIG_NAME}/{config_override.TABLE_NAME}"
     f"（{_info.get('stage') or '未写 _stage'}）→ 覆盖 {_real} 项"
     f" | {_desc['奖励项']} | num_envs={_desc['num_envs']}"
-    f" | episode={_desc['episode_length_s']}s | iters={_desc['max_iterations']}"
+    f" | episode={_desc['episode_length_s']}s | iters={_desc['max_iterations']}",
+    file=sys.stderr,
   )
 
 register_mjlab_task(

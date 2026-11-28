@@ -94,15 +94,34 @@ def main() -> int:
         f"{term.contact_mask.mean().item():>7.2f} {term.ball_foot_dist.mean().item():>6.3f}"
       )
 
-  # ---- 5. 机制断言 ----
+  # ---- 5. 机制断言（期望值从训练参数表读，别把 S0 静球当故障）----
   speed0 = term.ball_speed.mean().item()
-  assert speed0 > 0.2, f"球速只有 {speed0:.3f}：reset_ball 没给初速度？"
+  rb = cfg.events["reset_ball"].params
+  stages = rb.get("speed_stages")
+  if stages:
+    want_hi = max(float(s["speed_range"][1]) for s in stages)
+    want_desc = f"课程三档最高 {want_hi:.2f} m/s"
+  else:
+    lo, hi = (float(x) for x in rb.get("speed_range", (0.0, 0.0)))
+    want_hi, want_desc = hi, f"speed_range={lo:.2f}–{hi:.2f} m/s"
+
+  if want_hi <= 1e-9:
+    assert speed0 < 0.05, (
+      f"参数表要求静球（speed_stages=null, speed_range=[0,0]），实测球速 {speed0:.3f} m/s——"
+      "reset_ball 仍在给初速度？"
+    )
+    print(f"\n[OK] 机制断言通过：静球阶段（球速 {speed0:.3f} m/s，符合参数表）")
+  else:
+    assert speed0 > 0.2, (
+      f"球速只有 {speed0:.3f}：reset_ball 没给初速度？（参数表 {want_desc}）"
+    )
+    print(f"\n[OK] 机制断言通过：球以 {speed0:.2f} m/s 滚来（参数表 {want_desc}）")
+
   assert term.window_mask.max().item() > 0.0 or term._T.max().item() > 0.0, (
     "u* 从未规划（window_mask 恒 0）：_plan 没被触发"
   )
   print(
-    f"\n[OK] 机制断言通过：球以 {speed0:.2f} m/s 滚来，u* 已规划 "
-    f"(T∈[{term._T.min().item():.3f},{term._T.max().item():.3f}] s, "
+    f"     u* 已规划 (T∈[{term._T.min().item():.3f},{term._T.max().item():.3f}] s, "
     f"v∈[{term._v.min().item():.2f},{term._v.max().item():.2f}] m/s)"
   )
   env.close()
