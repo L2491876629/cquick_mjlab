@@ -159,8 +159,10 @@ play Mjlab-Trapping-Flat-Booster-K1 \
 
 - `play` 的参数是**扁平**的：只有 `--checkpoint-file`，**没有** `--agent.load-run` / `--agent.load-checkpoint`
   （那是 `train --agent.resume True` 的写法）。写成 `--agent.*` 会直接报 `Unrecognized options`。
-- 只想看窗口不录视频：把 `--video True` 去掉，加 `--viewer viser`（浏览器里看）或默认 `native`（要图形界面）；
-  这两种会一直循环，用 `timeout 120 play …` 掐掉，退出码 124 属正常。
+- **录完视频进程不会自己退出**：`--video True` 只是给环境套一层录像器，录满 `--video-length` 步把 mp4 写盘后，
+  程序照旧进 viewer（`play.py` 用 `DISPLAY`/`WAYLAND_DISPLAY` 决定：有图形界面 → `native` 窗口，没有 → `viser` 网页）。
+  窗口/网页会一直循环仿真。收场两条：`timeout 60 play …`（推荐），或 Ctrl+C —— **视频已落盘，掐掉不会坏**。
+- 只想看、不录像：去掉 `--video True`，`--viewer viser` 用浏览器看（会打印 URL），`--viewer native` 开窗口。
 - `--no-terminations True` 关掉终止条件（专门看摔倒/异常过程）；`--num-envs 4` 一次看多个副本。
 
 ## 4. 部署侧（`deploy/`）
