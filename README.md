@@ -138,6 +138,11 @@ logs/rsl_rl/k1_trapping/2026-11-28_04-07-08_stage0/
 | `train` | PPO 超参、网络结构、envs、步数、迭代上限、seed | `rl_cfg.py` |
 | `code` | git commit、是否有未提交改动、包版本、任务 ID | git |
 | `host` | GPU、torch/CUDA 版本、主机名 | 运行时 |
+| `extra.override` | 用了哪份参数表、逐项 `表值 → 生效值`、命令行盖掉的项 | `runinfo` |
+
+另 4 个头部字段：`schema`（格式版本）、`written_at`、`task_id`、`package_version`。
+分工一句话：**`train_config.json` = 实际生效值（先看）→ `summary.json` = 分层详解 → `env.yaml`/`agent.yaml` = 框架全量兜底 → `metadata.json` = 部署接口**。
+D 盘文档 `训练侧/02-…§19` 有逐文件（含大小/谁写/何时看）的完整表。
 
 ---
 
@@ -283,6 +288,8 @@ agent:
   `tests/test_training_config.py::test_table_lists_every_reward` 是硬闸——代码加奖励没同步表就红。
 - **可追溯**：每轮 run 目录自带 `params/train_config.json`（**当时实际生效值**，命令行覆盖后；字段与表一一对应）与
   `params/summary.json → extra.override`（逐项 `旧值 → 新值`、`same_as_default`）。
+  run 的 `params/` 一共 5 个文件：`train_config.json`（生效值+命令行轨迹，先看这个）、`summary.json`（13 层快照）、
+  `metadata.json`（部署契约，我们写）、`env.yaml`(67 KB)/`agent.yaml`(1.3 KB)（框架全量 dump，兜底用）。
 - **新增任务**：加 `configs/<任务名>/train_config.yaml`，在该任务的 `config/<robot>/__init__.py` 里
   `apply_training_table(..., name="<任务名>")`，一行接通。
 - **前提**：表按仓库相对路径找（`Path(__file__).parents[2]`），所以用仓库里的
