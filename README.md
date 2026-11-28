@@ -45,7 +45,7 @@ cquick_mjlab/
 │       ├── trapping/              ★ 停球
 │       │   ├── contract.py        关节名 / 动作 scale / 默认站姿（唯一来源）
 │       │   ├── deployment_contract.py  12 动作 / 64 观测的导出契约
-│       │   ├── reward_manifest.py ★ 19 项奖励的单一视图（谁负责/教什么/怎么判活）
+│       │   ├── reward_manifest.py ★ 20 项奖励的单一视图（谁负责/教什么/怎么判活）
 │       │   ├── config/k1/         env_cfgs.py（接线总表）+ rl_cfg.py（PPO）+ 注册
 │       │   └── mdp/               u_star | observations | rewards | events
 │       │                          trapping_action | controllers | state_machine | perception
@@ -99,7 +99,7 @@ logs/rsl_rl/k1_trapping/2026-11-28_04-07-08_stage0/
 | `robot` | 22 关节名与顺序、默认站姿、限位、执行器 kp/kd/力矩/速度上限、执行器延迟 | `k1_constants.py` |
 | `ball` | 半径、质量、三轴摩擦、滚阻 C_r、DR 区间 | `ball_constants.py` + env_cfgs 的 DR 事件 |
 | `task` | 动作项、观测项与维数、命令项、终止项、事件、课程 | `tasks/trapping/config/k1/env_cfgs.py` |
-| `rewards` | 19 项逐项权重（每秒口径 + 折算成每步）、正负权重和 | 同上 |
+| `rewards` | 20 项逐项权重（每秒口径 + 折算成每步）、正负权重和 | 同上 |
 | `train` | PPO 超参、网络结构、envs、步数、迭代上限、seed | `rl_cfg.py` |
 | `code` | git commit、是否有未提交改动、包版本、任务 ID | git |
 | `host` | GPU、torch/CUDA 版本、主机名 | 运行时 |
@@ -172,7 +172,7 @@ python -m cquick_mjlab.eval report --json eval.json     # 只看结果
 bash scripts/quickstart.sh --gpu         # 环境 + 契约 + 注册 + GPU 冒烟，一条搞定
 python tests/test_contracts.py           # 7 项：头臂控制、感知延迟、状态机、metadata
 python tests/test_registry.py            # 10 项：注册表、动作/观测契约、scale 单一来源、ONNX 工具、奖励清单
-python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 19 项奖励的完整表（权重/归属/判据）
+python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 20 项奖励的完整表（权重/归属/判据）
 ```
 
 必须重跑的时机：改 action 顺序/scale、改 obs 项、**改奖励（增删项或改 func）**、升级上游、改默认站姿。

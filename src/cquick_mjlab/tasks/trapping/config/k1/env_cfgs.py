@@ -243,6 +243,16 @@ def make_trapping_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     weight=+10.0 * _PER_SEC,
     params={"command_name": "u_star"},
   )
+  # 4) 摔了一次性扣 −10（与成功 +10 对称）—— 11-28 那次的死因就是"没有代价的摔倒"
+  #    判据直接读 termination_manager 的非超时终止，不另写一套接触判断。
+  rews["r_terminal"] = RewardTermCfg(
+    func=trap_rew.terminal_fall_penalty,
+    weight=-10.0 * _PER_SEC,
+  )
+  # 5) action_rate_l2 降权：它与"快速后撤吸能"直接冲突，且是最大的常规负项
+  #    （−0.1 → −0.05）。若回放出现高频抖动，再加回去。
+  if "action_rate_l2" in rews:
+    rews["action_rate_l2"].weight = -0.05
 
   # ---------------------------------------------------------------- 事件
   # 机器人固定在原点朝向 +x：stop 类任务变量是球，不是地形/起点
@@ -313,7 +323,7 @@ def make_trapping_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 
 
 def _assert_reward_budget(cfg: ManagerBasedRlEnvCfg) -> None:
-  """上线前的机械自检：踢球类奖励必须为零，且 7 项停球奖励都在表里。"""
+  """上线前的机械自检：踢球类奖励必须为零，且 8 项停球奖励都在表里。"""
   banned = ("track_linear_velocity", "track_angular_velocity", "ball_kick", "ball_walk")
   for name in cfg.rewards:
     assert not name.startswith(banned), (
@@ -327,6 +337,7 @@ def _assert_reward_budget(cfg: ManagerBasedRlEnvCfg) -> None:
     "r_settle",
     "r_rebound",
     "r_success",
+    "r_terminal",
   )
   for name in need:
     assert name in cfg.rewards, f"缺停球奖励项 '{name}'"

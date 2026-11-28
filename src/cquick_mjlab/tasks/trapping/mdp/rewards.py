@@ -1,4 +1,4 @@
-"""停球任务的奖励函数（附件3 的 D 组 7 项 + 两个「窗口门控」包装）。
+"""停球任务的奖励函数（附件3 的 D 组 7 项 + 1 项摔倒终止惩罚 + 两个「窗口门控」包装）。
 
 ## 单位口径（容易搞错，先说清）
 
@@ -12,7 +12,7 @@ mjlab 的奖励权重是**每秒**口径：`cfg.scale_rewards_by_dt=True` 时
 
 举例：成功项附件3 是 +10（一次），这里写 +500，×0.02 = **+10**，一分不差。
 
-## 7 项（对应附件3 §4）
+## 8 项（附件3 §4 的 7 项 + 1 项摔倒终止惩罚）
 
 | 函数 | 附件3 编号 | 一句话 |
 |---|---|---|
@@ -23,6 +23,7 @@ mjlab 的奖励权重是**每秒**口径：`cfg.scale_rewards_by_dt=True` 时
 | `settle_progress` | 30 | 球停住后「待住」的持续时间 |
 | `reverse_out` | 31 | 被弹回去（反向出球）罚一次 |
 | `trapping_success` | 32 | R1–R4 同时满足，只付一次 |
+| `terminal_fall_penalty` | — | 非超时终止（摔倒）一次性扣分，防「靠早点死少扣分」 |
 
 ## 两个门控包装（附件3 §3.2 那条最容易被漏掉的）
 
@@ -121,6 +122,35 @@ def reverse_out(env, command_name: str = "u_star") -> torch.Tensor:
 def trapping_success(env, command_name: str = "u_star") -> torch.Tensor:
   """R1 停住 ∧ R2 球在脚边 ∧ R3 没被弹回，只付一次。"""
   return _term(env, command_name).success_new
+
+
+# ------------------------------------------------- 33 摔倒终止惩罚（一次性）
+def terminal_fall_penalty(env, exclude: tuple[str, ...] = ()) -> torch.Tensor:
+  """非超时终止（摔倒 / 自碰撞 / 出界）记 1，其余记 0 —— **一次性**扣分。
+
+  为什么必须一次性：mjlab 的每步奖励 = `func() × weight × dt`。权重写 −10/dt = −500，
+  终止那一步只扣 −10，与"成功一次 +10"对称。若改成"逐步扣小分"，
+  策略会发现"早点结束少扣分"——11-28 那 2000 迭代学会摔倒，就是这个机制。
+
+  为什么读 termination_manager 而不是自己判接触：
+  1. 判据只有一个来源，改了终止条件不会两边不一致；
+  2. mjlab 的 `step()` 是**先算终止、再算奖励**（`manager_based_rl_env.py`），
+     所以这里读到的就是"这一步会不会终止"，时序天然正确，不会晚一步也不会重复扣；
+  3. `time_out` 项在 termination_manager 里被归到 `_truncated_buf`，天然不计入
+     ⇒ 跑满 4 s 不会被罚（跑满不是坏事）。
+
+  ⚠️ 前提：本任务所有非超时终止都是"坏事"。以后若加了"成功即刻终止"，
+  必须把它的名字写进 `exclude`。
+  """
+  term_mgr = env.termination_manager
+  fired = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+  for name in term_mgr.active_terms:
+    if name in exclude:
+      continue
+    if term_mgr.get_term_cfg(name).time_out:
+      continue
+    fired |= term_mgr.get_term(name).bool()
+  return fired.float()
 
 
 # ------------------------------------------------- 门控包装（附件3 §3.2）

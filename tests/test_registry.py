@@ -262,7 +262,7 @@ def test_reward_manifest_matches_cfg() -> None:
 
   problems = check(ours.rewards)
   assert not problems, "\n".join(problems)
-  assert len(ours.rewards) == 19, f"奖励项数变成 {len(ours.rewards)}，清单要同步更新"
+  assert len(ours.rewards) == 20, f"奖励项数变成 {len(ours.rewards)}，清单要同步更新"
 
   detected = ownership_of(ours.rewards, base.rewards)
   for name, owner in detected.items():

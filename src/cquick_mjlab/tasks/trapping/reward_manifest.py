@@ -1,4 +1,4 @@
-"""19 项奖励的**单一视图**：每项谁负责、干什么、期望贡献多少、怎么判断它还活着。
+"""20 项奖励的**单一视图**：每项谁负责、干什么、期望贡献多少、怎么判断它还活着。
 
 ## 为什么不把上游那 12 项抄进 `mdp/rewards.py`
 
@@ -19,7 +19,7 @@
 
 - ``inherited``       上游定义、权重也照抄，我们一个字没改（12 项中的 9 项）
 - ``inherited-gated`` 上游定义、但我们把 `func` 换成了"接触窗口内归零"的包装（3 项）
-- ``ours``            我们自己写的（`mdp/rewards.py` 里的 7 项）
+- ``ours``            我们自己写的（`mdp/rewards.py` 里的 8 项）
 
 跑 `python -m cquick_mjlab.tasks.trapping.reward_manifest` 打印当前生效的完整表。
 """
@@ -184,6 +184,13 @@ MANIFEST: tuple[RewardSpec, ...] = (
     "成功回合 +10（500×0.02），应≈成功判断的主导项",
     "成功率 >0 而它为 0 ⇒ 判据(success_new)没接通；恒 0 ⇒ 从来没有成功回合",
     "cquick_mjlab.tasks.trapping.mdp.rewards.trapping_success",
+  ),
+  RewardSpec(
+    "r_terminal", "ours", "灾难惩罚",
+    "非超时终止（摔倒/自碰撞）在终止那一步扣一次，堵住\u201c早点死少扣分\u201d这条路",
+    "−10/次（500×0.02），与成功 +10 对称",
+    "它 ≈0 而 illegal_contact 占多数 ⇒ 判据没接上；回合长度反而变长 ⇒ 策略在\u201c拖时间\u201d，要查这一项是否被别处压过",
+    "cquick_mjlab.tasks.trapping.mdp.rewards.terminal_fall_penalty",
   ),
 )
 
