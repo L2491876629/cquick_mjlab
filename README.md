@@ -179,7 +179,7 @@ python -m cquick_mjlab.eval report --json eval.json     # 只看结果
 bash scripts/quickstart.sh --gpu         # 环境 + 契约 + 注册 + GPU 冒烟，一条搞定
 python tests/test_contracts.py           # 7 项：头臂控制、感知延迟、状态机、metadata
 python tests/test_registry.py            # 10 项：注册表、动作/观测契约、scale 单一来源、ONNX 工具、奖励清单
-python tests/test_training_config.py     # 10 项：参数表位置/加载/写全 20 项/静球机制/命令行覆盖/报错
+python tests/test_training_config.py     # 11 项：表位置/加载/play 同步/写全 20 项/静球机制/命令行覆盖/报错
 python -m cquick_mjlab.tasks.trapping.reward_manifest   # 打印 20 项奖励的完整表（权重/归属/判据）
 ```
 

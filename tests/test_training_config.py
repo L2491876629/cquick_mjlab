@@ -57,6 +57,17 @@ def test_table_is_loaded_at_registration() -> None:
   assert cfg.scene.num_envs == 256, "参数表的 num_envs 没生效"
 
 
+def test_play_cfg_gets_the_table_too() -> None:
+  """回放用的 `play_env_cfg` 也必须吃到同一张表，否则看到的仿真和训练的不是一套规则。"""
+  from mjlab.tasks.registry import load_env_cfg
+
+  play = load_env_cfg(TASK, play=True)
+  assert play.episode_length_s == 3.0
+  assert play.scene.num_envs == 256
+  active = {k for k, t in play.rewards.items() if abs(t.weight) > 1e-12}
+  assert len(active) == 5, f"play 配置应同样是 S0 的 5 项，实际 {sorted(active)}"
+
+
 def test_values_reach_the_cfg() -> None:
   env, rl, changes = _apply()
   assert changes, "参数表没有产生任何改动"
