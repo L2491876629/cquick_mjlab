@@ -146,6 +146,23 @@ D 盘文档 `训练侧/02-…§19` 有逐文件（含大小/谁写/何时看）�
 
 ---
 
+### 3.1 回放看视频（`play`）
+
+```bash
+cd ~/cquick_mjlab && source scripts/env.sh
+play Mjlab-Trapping-Flat-Booster-K1 \
+  --agent trained \
+  --checkpoint-file logs/rsl_rl/k1_trapping/<run目录>/model_200.pt \
+  --num-envs 1 --video True --video-length 200
+# 产物：logs/rsl_rl/k1_trapping/<run目录>/videos/play/rl-video-step-0.mp4
+```
+
+- `play` 的参数是**扁平**的：只有 `--checkpoint-file`，**没有** `--agent.load-run` / `--agent.load-checkpoint`
+  （那是 `train --agent.resume True` 的写法）。写成 `--agent.*` 会直接报 `Unrecognized options`。
+- 只想看窗口不录视频：把 `--video True` 去掉，加 `--viewer viser`（浏览器里看）或默认 `native`（要图形界面）；
+  这两种会一直循环，用 `timeout 120 play …` 掐掉，退出码 124 属正常。
+- `--no-terminations True` 关掉终止条件（专门看摔倒/异常过程）；`--num-envs 4` 一次看多个副本。
+
 ## 4. 部署侧（`deploy/`）
 
 ```bash
